@@ -40,7 +40,7 @@ export function DashboardView() {
     <div className="space-y-4 sm:space-y-6 p-4 sm:p-6 pb-24 w-full max-w-2xl mx-auto">
       {/* Header */}
       <div className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif text-foreground text-balance">
+        <h1 className="text-3xl sm:text-3xl md:text-4xl font-serif text-foreground text-balance">
           Welcome, {profile.name || "you"}
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground">Your cycle is here to support you</p>

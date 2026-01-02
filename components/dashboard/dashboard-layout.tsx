@@ -15,7 +15,7 @@ export function DashboardLayout() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="pb-24">
+      <div className="pb-24 pt-6 px-2">
         {currentTab === "home" && <DashboardView />}
         {currentTab === "tracking" && <TrackingView />}
         {currentTab === "settings" && <SettingsView />}

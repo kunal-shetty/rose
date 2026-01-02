@@ -48,12 +48,21 @@ export function SettingsView() {
   }
 
   const handleSaveReminders = () => {
-    saveSettings({
-      ...settings,
-      remindersEnabled,
-      reminderTime,
-    })
+  saveSettings({
+    ...settings,
+    remindersEnabled,
+    reminderTime,
+  })
+
+  if ((window as any).Android) {
+    if (remindersEnabled) {
+      (window as any).Android.enableReminder(reminderTime)
+    } else {
+      (window as any).Android.disableReminder()
+    }
   }
+}
+
 
   const handleSavePin = () => {
     if (pin.length >= 4) {
@@ -251,7 +260,6 @@ export function SettingsView() {
                   type="password"
                   value={pin}
                   onChange={(e) => setPin(e.target.value.slice(0, 4))}
-                  placeholder="0000"
                   maxLength={4}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-center text-2xl tracking-widest"
                 />

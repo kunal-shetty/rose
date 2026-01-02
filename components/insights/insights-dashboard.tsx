@@ -17,6 +17,8 @@ interface InsightsDashboardProps {
   profile: UserProfile | null
 }
 
+const DAY = 24 * 60 * 60 * 1000
+
 export function InsightsDashboard({ profile }: InsightsDashboardProps) {
   const [insights, setInsights] = useState<InsightsData | null>(null)
 
@@ -25,50 +27,89 @@ export function InsightsDashboard({ profile }: InsightsDashboardProps) {
 
     const periods = storage.getPeriods()
 
-    if (periods.length === 0) {
+    if (!periods || periods.length === 0) {
       setInsights(null)
       return
     }
 
-    // Calculate average cycle length
+    // ✅ ALWAYS sort periods (latest → oldest)
+    const sortedPeriods = [...periods].sort(
+      (a, b) =>
+        new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+    )
+
+    // ======================
+    // Cycle Lengths
+    // ======================
     const cycleLengths: number[] = []
-    for (let i = 1; i < periods.length; i++) {
-      const prev = new Date(periods[i].startDate)
-      const curr = new Date(periods[i - 1].startDate)
-      const diff = Math.floor((curr.getTime() - prev.getTime()) / (24 * 60 * 60 * 1000))
-      if (diff > 0 && diff < 60) cycleLengths.push(diff)
+
+    for (let i = 1; i < sortedPeriods.length; i++) {
+      const newer = new Date(sortedPeriods[i - 1].startDate)
+      const older = new Date(sortedPeriods[i].startDate)
+      const diff = Math.round(
+        (newer.getTime() - older.getTime()) / DAY
+      )
+
+      // realistic bounds
+      if (diff >= 20 && diff <= 45) {
+        cycleLengths.push(diff)
+      }
     }
 
-    const avgCycleLength =
+    const averageCycleLength =
       cycleLengths.length > 0
-        ? Math.round(cycleLengths.reduce((a, b) => a + b) / cycleLengths.length)
+        ? Math.round(
+            cycleLengths.reduce((a, b) => a + b, 0) / cycleLengths.length
+          )
         : profile.averageCycleLength
 
-    // Calculate average period duration
-    const durations = periods
+    // ======================
+    // Period Duration
+    // ======================
+    const durations = sortedPeriods
       .filter((p) => p.endDate)
       .map(
         (p) =>
-          Math.ceil((new Date(p.endDate!).getTime() - new Date(p.startDate).getTime()) / (24 * 60 * 60 * 1000)) + 1,
+          Math.round(
+            (new Date(p.endDate!).getTime() -
+              new Date(p.startDate).getTime()) /
+              DAY
+          ) + 1
       )
 
-    const avgDuration =
-      durations.length > 0 ? Math.round(durations.reduce((a, b) => a + b) / durations.length) : profile.periodDuration
+    const averagePeriodDuration =
+      durations.length > 0
+        ? Math.round(
+            durations.reduce((a, b) => a + b, 0) / durations.length
+          )
+        : profile.periodDuration
 
-    // Calculate regularity
-    const variance =
-      cycleLengths.length > 1
-        ? Math.sqrt(cycleLengths.reduce((sum, len) => sum + Math.pow(len - avgCycleLength, 2), 0) / cycleLengths.length)
-        : 0
+    // ======================
+    // Regularity (Std Deviation)
+    // ======================
+    let variance = 0
+    if (cycleLengths.length > 1) {
+      variance = Math.sqrt(
+        cycleLengths.reduce(
+          (sum, len) =>
+            sum + Math.pow(len - averageCycleLength, 2),
+          0
+        ) / cycleLengths.length
+      )
+    }
 
-    let regularity: InsightsData["regularity"] = "irregular"
-    if (variance < 2) regularity = "very regular"
-    else if (variance < 4) regularity = "regular"
-    else if (variance < 6) regularity = "somewhat irregular"
+    let regularity: InsightsData["regularity"]
+    if (variance <= 1.5) regularity = "very regular"
+    else if (variance <= 3) regularity = "regular"
+    else if (variance <= 5) regularity = "somewhat irregular"
+    else regularity = "irregular"
 
-    // Count symptoms
+    // ======================
+    // Symptoms
+    // ======================
     const symptomCounts: Record<string, number> = {}
-    periods.forEach((p) => {
+
+    sortedPeriods.forEach((p) => {
       p.symptoms.forEach((s) => {
         symptomCounts[s] = (symptomCounts[s] || 0) + 1
       })
@@ -79,18 +120,35 @@ export function InsightsDashboard({ profile }: InsightsDashboardProps) {
       .sort((a, b) => b.count - a.count)
       .slice(0, 3)
 
-    // Get predicted next period
-    const lastPeriod = periods[0]
-    const nextDate = new Date(lastPeriod.startDate)
-    nextDate.setDate(nextDate.getDate() + avgCycleLength)
-    const predictedNextPeriod = nextDate.toISOString().split("T")[0]
+    // ======================
+    // Next Period Prediction (MEDIAN)
+    // ======================
+    const recentCycles = [...cycleLengths]
+      .slice(0, 3)
+      .sort((a, b) => a - b)
 
+    const medianCycle =
+      recentCycles.length > 0
+        ? recentCycles[Math.floor(recentCycles.length / 2)]
+        : averageCycleLength
+
+    const lastPeriod = sortedPeriods[0]
+    const nextDate = new Date(lastPeriod.startDate)
+    nextDate.setDate(nextDate.getDate() + medianCycle)
+
+    const predictedNextPeriod = nextDate
+      .toISOString()
+      .split("T")[0]
+
+    // ======================
+    // Final State
+    // ======================
     setInsights({
-      averageCycleLength: avgCycleLength,
-      averagePeriodDuration: avgDuration,
+      averageCycleLength,
+      averagePeriodDuration,
       regularity,
       mostCommonSymptoms,
-      totalPeriodsLogged: periods.length,
+      totalPeriodsLogged: sortedPeriods.length,
       predictedNextPeriod,
     })
   }, [profile])
@@ -99,7 +157,8 @@ export function InsightsDashboard({ profile }: InsightsDashboardProps) {
     return (
       <BloomCard className="text-center py-8">
         <p className="text-muted-foreground">
-          Log more periods to see personalized insights about your patterns and trends
+          Log more periods to see personalized insights about your patterns and
+          trends
         </p>
       </BloomCard>
     )
@@ -115,71 +174,83 @@ export function InsightsDashboard({ profile }: InsightsDashboardProps) {
   return (
     <div className="space-y-3">
       <BloomCard className="space-y-3">
-        <h3 className="font-serif text-lg text-foreground">Your patterns</h3>
+        <h3 className="font-serif text-lg">Your patterns</h3>
 
         <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Cycle regularity:</span>
-            <span className={`text-sm font-semibold px-3 py-1 rounded-full ${regularityColors[insights.regularity]}`}>
-              {insights.regularity.charAt(0).toUpperCase() + insights.regularity.slice(1)}
+          <div className="flex justify-between">
+            <span className="text-sm text-muted-foreground">
+              Cycle regularity
+            </span>
+            <span
+              className={`text-sm font-semibold px-3 py-1 rounded-full ${regularityColors[insights.regularity]}`}
+            >
+              {insights.regularity}
             </span>
           </div>
 
           <div className="h-px bg-border" />
 
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Average cycle:</span>
-            <span className="text-sm font-semibold text-foreground">{insights.averageCycleLength} days</span>
+          <div className="flex justify-between">
+            <span className="text-sm text-muted-foreground">
+              Average cycle
+            </span>
+            <span className="font-semibold">
+              {insights.averageCycleLength} days
+            </span>
           </div>
 
           <div className="h-px bg-border" />
 
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Average period:</span>
-            <span className="text-sm font-semibold text-foreground">{insights.averagePeriodDuration} days</span>
+          <div className="flex justify-between">
+            <span className="text-sm text-muted-foreground">
+              Average period
+            </span>
+            <span className="font-semibold">
+              {insights.averagePeriodDuration} days
+            </span>
           </div>
 
           <div className="h-px bg-border" />
 
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Total logged:</span>
-            <span className="text-sm font-semibold text-foreground">{insights.totalPeriodsLogged}</span>
+          <div className="flex justify-between">
+            <span className="text-sm text-muted-foreground">
+              Total logged
+            </span>
+            <span className="font-semibold">
+              {insights.totalPeriodsLogged}
+            </span>
           </div>
         </div>
       </BloomCard>
 
       {insights.mostCommonSymptoms.length > 0 && (
         <BloomCard className="space-y-3">
-          <h3 className="font-serif text-lg text-foreground">Most common symptoms</h3>
-          <div className="space-y-2">
-            {insights.mostCommonSymptoms.map(({ symptom, count }) => (
-              <div key={symptom} className="flex justify-between items-center">
-                <span className="text-sm text-foreground">{symptom}</span>
-                <div className="flex items-center gap-2">
-                  <div className="w-20 bg-muted rounded-full h-2 overflow-hidden">
-                    <div
-                      className="bg-secondary h-full"
-                      style={{
-                        width: `${(count / insights.totalPeriodsLogged) * 100}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="text-xs text-muted-foreground w-8">{count}x</span>
-                </div>
-              </div>
-            ))}
-          </div>
+          <h3 className="font-serif text-lg">Most common symptoms</h3>
+
+          {insights.mostCommonSymptoms.map(({ symptom, count }) => (
+            <div key={symptom} className="flex justify-between items-center">
+              <span>{symptom}</span>
+              <span className="text-sm text-muted-foreground">
+                {count}×
+              </span>
+            </div>
+          ))}
         </BloomCard>
       )}
 
       <BloomCard variant="accent" className="space-y-2">
-        <p className="text-sm text-muted-foreground">Next predicted period</p>
-        <p className="text-lg font-semibold text-foreground">
-          {new Date(insights.predictedNextPeriod).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
+        <p className="text-sm text-muted-foreground">
+          Next predicted period
+        </p>
+        <p className="text-lg font-semibold">
+          {new Date(insights.predictedNextPeriod).toLocaleDateString(
+            "en-US",
+            {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            }
+          )}
         </p>
       </BloomCard>
     </div>
