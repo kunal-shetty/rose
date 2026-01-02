@@ -54,6 +54,9 @@ export function DashboardView() {
       {/* Cycle Stats */}
       <CycleStats profile={profile} />
 
+      {/* Monthly Calendar */}
+      <MonthlyCalendar profile={profile} />
+
       {/* Insights Section */}
       <div className="space-y-3 w-full">
         <h2 className="text-lg sm:text-xl font-serif text-foreground">Your insights</h2>
@@ -62,9 +65,6 @@ export function DashboardView() {
 
       {/* Wellness Tips */}
       <WellnessTips />
-
-      {/* Monthly Calendar */}
-      <MonthlyCalendar profile={profile} />
 
       {/* Recent Periods */}
       {recentPeriods.length > 0 && (

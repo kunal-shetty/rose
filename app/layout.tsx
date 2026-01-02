@@ -7,7 +7,7 @@ import "./globals.css"
 const _geist = Geist({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "BloomDays",
+  title: "Rose",
   description: "A warm, personal period tracker designed with love",
   generator: "v0.app",
   viewport: {

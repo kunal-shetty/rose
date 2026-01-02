@@ -10,9 +10,7 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
   return (
     <div className="space-y-8 text-center">
       <div className="space-y-4">
-        <div className="inline-block p-6 bg-gradient-to-br from-primary/20 to-accent/20 rounded-2xl">
-          <div className="text-5xl font-serif text-primary">BloomDays</div>
-        </div>
+       
         <h1 className="text-3xl font-serif text-foreground">Welcome to your period journey</h1>
         <p className="text-lg text-muted-foreground leading-relaxed">
           A warm, personal space designed just for you. Track your cycle, understand your body, and feel supported every

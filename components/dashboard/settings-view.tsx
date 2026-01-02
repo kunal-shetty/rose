@@ -88,7 +88,7 @@ export function SettingsView() {
     <div className="space-y-6 p-4 md:p-6">
       <div className="space-y-2">
         <h1 className="text-3xl font-serif text-foreground">Settings</h1>
-        <p className="text-muted-foreground">Customize your BloomDays experience</p>
+        <p className="text-muted-foreground">Customize your experience</p>
       </div>
 
       {/* Profile Settings */}
@@ -273,8 +273,7 @@ export function SettingsView() {
       <BloomCard variant="accent" className="space-y-2">
         <p className="text-sm font-semibold text-foreground">Your privacy matters</p>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          All your data is stored locally on your device. BloomDays never shares, sells, or sends your personal
-          information anywhere. You have complete control over your data.
+          All your data is stored locally on your device. You have complete control over your data.
         </p>
       </BloomCard>
 
@@ -296,7 +295,7 @@ export function SettingsView() {
       </div>
 
       <div className="text-center text-xs text-muted-foreground pb-4">
-        <p>BloomDays • Made with care for your wellness</p>
+        <p>Rose • Made with care for your wellness</p>
       </div>
     </div>
   )

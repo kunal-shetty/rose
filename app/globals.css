@@ -4,7 +4,6 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* BloomDays Romantic Palette */
   --background: #fff6e5;
   --foreground: #2d2424;
   --card: #ffffff;

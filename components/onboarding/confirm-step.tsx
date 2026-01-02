@@ -56,7 +56,7 @@ export function ConfirmStep({ profile, onComplete, onPrev }: ConfirmStepProps) {
           Back
         </BloomButton>
         <BloomButton onClick={onComplete} className="flex-1">
-          Enter BloomDays
+          Continue
         </BloomButton>
       </div>
     </BloomCard>

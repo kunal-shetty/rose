@@ -27,7 +27,7 @@ export function PinLockScreen({ onUnlock }: PinLockScreenProps) {
     <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10 flex items-center justify-center p-4">
       <BloomCard className="w-full max-w-sm space-y-6">
         <div className="space-y-2 text-center">
-          <div className="text-4xl font-serif text-primary">BloomDays</div>
+          <div className="text-4xl font-serif text-primary">Rose</div>
           <p className="text-muted-foreground">Enter your PIN to continue</p>
         </div>
 
@@ -36,7 +36,6 @@ export function PinLockScreen({ onUnlock }: PinLockScreenProps) {
             type="password"
             value={pin}
             onChange={(e) => setPin(e.target.value.slice(0, 4))}
-            placeholder="0000"
             maxLength={4}
             className={`w-full px-4 py-4 rounded-lg border-2 bg-background text-foreground text-center text-4xl tracking-widest focus:outline-none transition-colors ${
               error
