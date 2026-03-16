@@ -295,7 +295,7 @@ export function SettingsView() {
       </div>
 
       <div className="text-center text-xs text-muted-foreground pb-4">
-        Bloom • Made with care for your wellness 🌸
+        Rose • Made with care for your wellness 🌸
       </div>
     </div>
   )
