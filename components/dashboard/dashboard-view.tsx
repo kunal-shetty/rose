@@ -6,6 +6,7 @@ import { storage, type PeriodData } from "@/lib/storage"
 import { BloomCard } from "../shared/bloom-card"
 import { PeriodTracker } from "../tracking/period-tracker"
 import { CycleStats } from "../tracking/cycle-stats"
+import { QuickTracker } from "../tracking/quick-tracker"
 import { MonthlyCalendar } from "./monthly-calendar"
 import { InsightsDashboard } from "../insights/insights-dashboard"
 import { WellnessTips } from "./wellness-tips"
@@ -24,9 +25,7 @@ export function DashboardView() {
     }
   }, [isLoaded, refreshKey])
 
-  const handlePeriodSaved = () => {
-    setRefreshKey((k) => k + 1)
-  }
+  const handleRefresh = () => setRefreshKey((k) => k + 1)
 
   if (!isLoaded || !profile) {
     return (
@@ -39,28 +38,31 @@ export function DashboardView() {
   return (
     <div className="space-y-4 sm:space-y-6 p-4 sm:p-6 pb-24 w-full max-w-2xl mx-auto">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl sm:text-3xl md:text-4xl font-serif text-foreground text-balance">
-          Welcome, {profile.name || "you"}
+      <div className="space-y-1">
+        <h1 className="text-3xl sm:text-4xl font-serif text-foreground">
+          Hey, {profile.name || "you"} 🌸
         </h1>
-        <p className="text-sm sm:text-base text-muted-foreground">Your cycle is here to support you</p>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="space-y-3 w-full">
-        <PeriodTracker onPeriodSaved={handlePeriodSaved} />
       </div>
 
       {/* Cycle Stats */}
-      <CycleStats profile={profile} />
+      <CycleStats profile={profile} refreshKey={refreshKey} />
+
+      {/* Daily Check-in */}
+      <QuickTracker onLogged={handleRefresh} />
+
+      {/* Log Period */}
+      <div className="space-y-2">
+        <h2 className="text-base font-semibold text-foreground">Period logging</h2>
+        <PeriodTracker onPeriodSaved={handleRefresh} />
+      </div>
 
       {/* Monthly Calendar */}
-      <MonthlyCalendar profile={profile} />
+      <MonthlyCalendar profile={profile} refreshKey={refreshKey} />
 
       {/* Insights Section */}
       <div className="space-y-3 w-full">
         <h2 className="text-lg sm:text-xl font-serif text-foreground">Your insights</h2>
-        <InsightsDashboard profile={profile} />
+        <InsightsDashboard profile={profile} refreshKey={refreshKey} />
       </div>
 
       {/* Wellness Tips */}
@@ -76,23 +78,26 @@ export function DashboardView() {
                 <div className="flex justify-between items-start gap-3">
                   <div className="space-y-1 flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground">
-                      {new Date(period.startDate).toLocaleDateString("en-US", {
+                      {new Date(period.startDate + "T00:00:00").toLocaleDateString("en-US", {
                         month: "short",
                         day: "numeric",
                         year: "numeric",
                       })}
                     </p>
+                    {period.mood && (
+                      <p className="text-xs text-primary font-medium">Mood: {period.mood}</p>
+                    )}
                     {period.symptoms && period.symptoms.length > 0 && (
-                      <p className="text-xs text-muted-foreground line-clamp-2">{period.symptoms.join(", ")}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-1">{period.symptoms.join(", ")}</p>
                     )}
                   </div>
                   <span
                     className={`text-xs font-bold px-2 py-1 rounded-full flex-shrink-0 ${
                       period.flowLevel === "light"
-                        ? "bg-[#fcbf49]/20 text-[#fcbf49]"
+                        ? "bg-yellow-100 text-yellow-700"
                         : period.flowLevel === "medium"
-                          ? "bg-[#f77f00]/20 text-[#f77f00]"
-                          : "bg-[#d62828]/20 text-[#d62828]"
+                          ? "bg-orange-100 text-orange-700"
+                          : "bg-red-100 text-red-700"
                     }`}
                   >
                     {period.flowLevel.charAt(0).toUpperCase() + period.flowLevel.slice(1)}

@@ -1,62 +1,94 @@
 "use client"
 
+import { useState } from "react"
 import { BloomCard } from "../shared/bloom-card"
 
 interface WellnessTip {
   title: string
   description: string
   icon: string
-  color: string
+  phase: string
 }
 
-export function WellnessTips() {
-  const tips: WellnessTip[] = [
+const tips: WellnessTip[] = [
   {
-    title: "Water, Please",
+    title: "Stay Hydrated",
     description: "Your body is basically a dramatic houseplant right now. Water it and it will complain less.",
     icon: "🧃",
-    color: "bg-blue-100 text-blue-700",
+    phase: "period",
   },
   {
     title: "Move a Little",
-    description: "No marathons today. A slow walk or lazy stretch counts and your cramps will respect that.",
+    description: "No marathons today. A slow walk or lazy stretch counts — and your cramps will respect that.",
     icon: "🚶‍♀️",
-    color: "bg-green-100 text-green-700",
+    phase: "period",
   },
   {
-    title: "Feed the Beast",
+    title: "Iron-Rich Foods",
     description: "Iron-rich food = more energy. Yes, eating properly is technically self-care and not just surviving.",
     icon: "🍲",
-    color: "bg-orange-100 text-orange-700",
+    phase: "period",
   },
   {
-    title: "Sleep Like It’s Your Job",
-    description: "Your only task right now is to sleep, rest, and ignore anyone who says ‘just wake up early.’",
+    title: "Prioritise Sleep",
+    description: "Your only task right now is to sleep, rest, and ignore anyone who says 'just wake up early.'",
     icon: "🛌",
-    color: "bg-purple-100 text-purple-700",
+    phase: "period",
   },
   {
-    title: "Overthinking Break",
+    title: "Breathe Deep",
     description: "Deep breaths in, dramatic thoughts out. The world is not ending. Probably.",
     icon: "💭",
-color: "bg-white/60 text-pink-800"
+    phase: "any",
   },
-  
+  {
+    title: "Fertile Window",
+    description: "Your energy tends to peak now. Great time to tackle big projects or try something new.",
+    icon: "🌸",
+    phase: "fertile",
+  },
+  {
+    title: "Ovulation Boost",
+    description: "You may feel more social and confident today. Lean into it — it's real, not imaginary.",
+    icon: "✨",
+    phase: "ovulation",
+  },
+  {
+    title: "Luteal Self-Care",
+    description: "Mood dips are normal in the second half of your cycle. Reduce stress and be kind to yourself.",
+    icon: "🫶",
+    phase: "normal",
+  },
 ]
 
+export function WellnessTips() {
+  const [expanded, setExpanded] = useState<number | null>(null)
+
+  // Show 4 tips
+  const visibleTips = tips.slice(0, 4)
 
   return (
     <div className="space-y-3 w-full">
       <h2 className="text-lg sm:text-xl font-serif text-foreground">Wellness suggestions</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-2 gap-3">
-        {tips.map((tip, idx) => (
-          <BloomCard key={idx} variant="secondary" className="hover:shadow-md transition-shadow">
+      <div className="grid grid-cols-2 gap-3">
+        {visibleTips.map((tip, idx) => (
+          <BloomCard
+            key={idx}
+            variant="secondary"
+            className="hover:shadow-md transition-all cursor-pointer"
+            onClick={() => setExpanded(expanded === idx ? null : idx)}
+          >
             <div className="space-y-2">
-              <div className="flex items-start justify-between">
-                <span className={`text-2xl ${tip.color} px-2 py-1 rounded-lg`}>{tip.icon}</span>
+              <div className="flex items-center justify-between">
+                <span className="text-2xl">{tip.icon}</span>
+                <span className="text-muted-foreground text-xs">{expanded === idx ? "▲" : "▼"}</span>
               </div>
-              <h3 className="font-semibold text-sm sm:text-base text-foreground">{tip.title}</h3>
-              <p className="text-xs sm:text-sm text-muted-foreground line-clamp-3">{tip.description}</p>
+              <h3 className="font-semibold text-sm text-foreground">{tip.title}</h3>
+              {expanded === idx ? (
+                <p className="text-xs text-muted-foreground leading-relaxed">{tip.description}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground line-clamp-2">{tip.description}</p>
+              )}
             </div>
           </BloomCard>
         ))}
