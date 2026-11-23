@@ -1,300 +1,198 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { storage, predictions, type UserProfile, type CycleData } from "@/lib/storage"
+import { useMemo, useRef, useState } from "react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useBloomData } from "@/hooks/use-bloom-storage"
+import { getCheckinMap, getCycleContext, getLoggedPeriodDates, predictPhaseForDate } from "@/lib/cycle"
+import { MOOD_EMOJI, PHASES, type Phase } from "@/lib/constants"
+import { toISODate } from "@/lib/dates"
+import type { CycleData } from "@/lib/storage"
+import { cn } from "@/lib/utils"
 import { BloomCard } from "../shared/bloom-card"
 
-interface DayInfo {
+export interface DayInfo {
   date: string
   dayOfMonth: number
   isCurrentMonth: boolean
-  phase: CycleData["type"]
-  isPeriodLogged: boolean
-  mood?: string
-  hasSymptoms: boolean
+  isLogged: boolean
+  predicted: Phase | null
+  checkin?: CycleData
   isToday: boolean
+  isFuture: boolean
 }
 
 interface MonthlyCalendarProps {
-  profile: UserProfile
-  refreshKey?: number
+  selectedDate?: string | null
+  onSelectDay?: (day: DayInfo) => void
 }
 
-export function MonthlyCalendar({ profile, refreshKey }: MonthlyCalendarProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [days, setDays] = useState<DayInfo[]>([])
-  const [selectedDay, setSelectedDay] = useState<DayInfo | null>(null)
+const WEEK_DAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
-  useEffect(() => {
+export function MonthlyCalendar({ selectedDate, onSelectDay }: MonthlyCalendarProps) {
+  const { profile, periods, cycles } = useBloomData()
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const d = new Date()
+    return new Date(d.getFullYear(), d.getMonth(), 1)
+  })
+  const touchX = useRef<number | null>(null)
+
+  const days = useMemo<DayInfo[]>(() => {
+    if (!profile) return []
+    const ctx = getCycleContext(profile, periods)
+    const logged = getLoggedPeriodDates(periods, profile.periodDuration, ctx.today)
+    const checkins = getCheckinMap(cycles)
+
     const year = currentMonth.getFullYear()
     const month = currentMonth.getMonth()
+    const startOffset = new Date(year, month, 1).getDay()
 
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
-    const daysInMonth = lastDay.getDate()
-    const startingDayOfWeek = firstDay.getDay()
-
-    const periods = storage.getPeriods()
-    const cycles = storage.getCycles()
-
-    // Build a set of logged period dates (including ranges)
-    const periodDates = new Set<string>()
-    periods.forEach((p) => {
-      const start = new Date(p.startDate + "T00:00:00")
-      const end = p.endDate ? new Date(p.endDate + "T00:00:00") : start
-      const cur = new Date(start)
-      while (cur <= end) {
-        periodDates.add(cur.toISOString().split("T")[0])
-        cur.setDate(cur.getDate() + 1)
+    return Array.from({ length: 42 }, (_, i) => {
+      const d = new Date(year, month, 1 - startOffset + i)
+      const date = toISODate(d)
+      const isLogged = logged.has(date)
+      return {
+        date,
+        dayOfMonth: d.getDate(),
+        isCurrentMonth: d.getMonth() === month,
+        isLogged,
+        predicted: isLogged ? null : predictPhaseForDate(date, ctx),
+        checkin: checkins.get(date),
+        isToday: date === ctx.today,
+        isFuture: date > ctx.today,
       }
     })
+  }, [profile, periods, cycles, currentMonth])
 
-    // Build mood map
-    const moodMap: Record<string, string> = {}
-    const symptomDates = new Set<string>()
-    cycles.forEach((c) => {
-      if (c.mood) moodMap[c.date] = c.mood
-      if (c.symptoms && c.symptoms.length > 0) symptomDates.add(c.date)
-    })
+  const shiftMonth = (delta: number) =>
+    setCurrentMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
 
-    // Use smart cycle length
-    const smartCycleLength = predictions.getSmartCycleLength(periods, profile.averageCycleLength)
-    const sortedPeriods = [...periods].sort(
-      (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-    )
-    const effectiveLastStart =
-      sortedPeriods.length > 0 ? sortedPeriods[0].startDate : profile.lastPeriodStart
-
-    const today = new Date().toISOString().split("T")[0]
-    const calendarDays: DayInfo[] = []
-
-    // Previous month days
-    const prevMonthLastDay = new Date(year, month, 0).getDate()
-    for (let i = startingDayOfWeek - 1; i >= 0; i--) {
-      const d = new Date(year, month - 1, prevMonthLastDay - i)
-      const dateStr = d.toISOString().split("T")[0]
-      calendarDays.push({
-        date: dateStr,
-        dayOfMonth: prevMonthLastDay - i,
-        isCurrentMonth: false,
-        phase: "normal",
-        isPeriodLogged: false,
-        mood: undefined,
-        hasSymptoms: false,
-        isToday: false,
-      })
-    }
-
-    // Current month days
-    for (let day = 1; day <= daysInMonth; day++) {
-      const d = new Date(year, month, day)
-      const dateStr = d.toISOString().split("T")[0]
-      const phase = predictions.getPhaseForDate(
-        dateStr,
-        effectiveLastStart,
-        smartCycleLength,
-        profile.periodDuration,
-      )
-      // If the day is actually logged as a period, override phase
-      const actualPhase = periodDates.has(dateStr) ? "period" : phase
-      calendarDays.push({
-        date: dateStr,
-        dayOfMonth: day,
-        isCurrentMonth: true,
-        phase: actualPhase,
-        isPeriodLogged: periodDates.has(dateStr),
-        mood: moodMap[dateStr],
-        hasSymptoms: symptomDates.has(dateStr),
-        isToday: dateStr === today,
-      })
-    }
-
-    // Next month days
-    const remaining = 42 - calendarDays.length
-    for (let day = 1; day <= remaining; day++) {
-      const d = new Date(year, month + 1, day)
-      const dateStr = d.toISOString().split("T")[0]
-      calendarDays.push({
-        date: dateStr,
-        dayOfMonth: day,
-        isCurrentMonth: false,
-        phase: "normal",
-        isPeriodLogged: false,
-        mood: undefined,
-        hasSymptoms: false,
-        isToday: false,
-      })
-    }
-
-    setDays(calendarDays)
-  }, [currentMonth, profile, refreshKey])
-
-  const phaseColors: Record<CycleData["type"], string> = {
-    period: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800",
-    fertile: "bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-800",
-    ovulation: "bg-yellow-100 text-yellow-700 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-300 dark:border-yellow-800",
-    normal: " bg-blue-100/30 text-foreground border-border hover:bg-blue-100",
-  }
-
-  const weekDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
-
-  const moodEmojis: Record<string, string> = {
-    Happy: "😊", Calm: "😌", Good: "🙂", Tired: "😴",
-    Irritable: "😤", Sad: "😢", Anxious: "😰", Energized: "⚡",
-  }
+  const now = new Date()
+  const isThisMonth = currentMonth.getFullYear() === now.getFullYear() && currentMonth.getMonth() === now.getMonth()
 
   return (
-  <BloomCard className="space-y-4 w-full">
-
-    {/* Header */}
-    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-      <h2 className="text-xl sm:text-2xl font-serif text-foreground">
-        {currentMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-      </h2>
-
-      <div className="flex gap-2 w-full sm:w-auto">
+    <BloomCard variant="glass" className="space-y-4 w-full">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2">
         <button
-          onClick={() =>
-            setCurrentMonth(
-              new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1)
-            )
-          }
-          className="flex-1 sm:flex-initial px-3 py-2 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors font-medium text-sm"
+          type="button"
+          onClick={() => shiftMonth(-1)}
+          aria-label="Previous month"
+          className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-foreground active:scale-90 transition-transform"
         >
-          ← Prev
+          <ChevronLeft className="h-5 w-5" />
         </button>
-
+        <div className="text-center">
+          <h2 className="font-serif text-xl font-semibold text-foreground">
+            {currentMonth.toLocaleDateString("en-US", { month: "long" })}
+          </h2>
+          <p className="text-xs font-bold text-muted-foreground">{currentMonth.getFullYear()}</p>
+        </div>
         <button
-          onClick={() => setCurrentMonth(new Date())}
-          className="flex-1 sm:flex-initial px-3 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-opacity-90 transition-colors text-sm font-medium"
+          type="button"
+          onClick={() => shiftMonth(1)}
+          aria-label="Next month"
+          className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-foreground active:scale-90 transition-transform"
         >
-          Today
-        </button>
-
-        <button
-          onClick={() =>
-            setCurrentMonth(
-              new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1)
-            )
-          }
-          className="flex-1 sm:flex-initial px-3 py-2 rounded-lg bg-muted text-foreground hover:bg-muted/80 transition-colors font-medium text-sm"
-        >
-          Next →
+          <ChevronRight className="h-5 w-5" />
         </button>
       </div>
-    </div>
-
-    {/* Legend */}
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-muted/30 p-3 rounded-lg">
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-3 h-3 rounded-full bg-red-400/60" />
-        <span className="text-muted-foreground truncate">Period</span>
-      </div>
-
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-3 h-3 rounded-full bg-yellow-400/70" />
-        <span className="text-muted-foreground truncate">Ovulation</span>
-      </div>
-
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-3 h-3 rounded-full bg-orange-400/60" />
-        <span className="text-muted-foreground truncate">Fertile</span>
-      </div>
-
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-3 h-3 rounded-full bg-muted/80" />
-        <span className="text-muted-foreground truncate">Normal</span>
-      </div>
-    </div>
-
-    {/* Calendar */}
-    <div className="space-y-2 w-full">
-
-      {/* Weekdays */}
-      <div className="grid grid-cols-7 gap-1">
-        {weekDays.map((d) => (
-          <div
-            key={d}
-            className="text-center text-xs font-bold text-muted-foreground py-2"
-          >
-            {d}
-          </div>
-        ))}
-      </div>
-
-      {/* Days */}
-      <div className="grid grid-cols-7 gap-1">
-        {days.map((day) => (
+      {!isThisMonth && (
+        <div className="flex justify-center -mt-2">
           <button
-            key={day.date}
-            onClick={() =>
-              setSelectedDay(selectedDay?.date === day.date ? null : day)
-            }
-            className={`aspect-square flex items-center justify-center rounded-lg text-xs sm:text-sm font-semibold border-2 transition-all hover:shadow-md active:scale-95 relative
-              
-              ${!day.isCurrentMonth ? "opacity-20 text-muted-foreground/30" : ""}
-              ${phaseColors[day.phase]}
-              ${day.isToday ? "ring-2 ring-primary ring-offset-2" : ""}
-              ${selectedDay?.date === day.date ? "shadow-lg ring-2 ring-primary ring-offset-2" : ""}
-            `}
+            type="button"
+            onClick={() => setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1))}
+            className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary"
           >
-            <div className="relative w-full h-full flex items-center justify-center">
-              {day.dayOfMonth}
-
-              {day.isPeriodLogged && (
-                <div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
-              )}
-
-              {day.mood && (
-                <span className="absolute bottom-0.5 text-[10px]">
-                  {moodEmojis[day.mood] || "•"}
-                </span>
-              )}
-            </div>
+            Back to today
           </button>
-        ))}
-      </div>
-    </div>
+        </div>
+      )}
 
-    {/* Selected Day Info */}
-    {selectedDay && selectedDay.isCurrentMonth && (
-      <div className="pt-3 border-t border-border space-y-2">
-        <p className="text-sm font-semibold text-foreground">
-          {new Date(selectedDay.date + "T00:00:00").toLocaleDateString(
-            "en-US",
-            {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-            }
-          )}
-        </p>
+      {/* Grid */}
+      <div
+        onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchX.current == null) return
+          const dx = e.changedTouches[0].clientX - touchX.current
+          if (Math.abs(dx) > 60) shiftMonth(dx < 0 ? 1 : -1)
+          touchX.current = null
+        }}
+      >
+        <div className="grid grid-cols-7 gap-1 mb-1">
+          {WEEK_DAYS.map((d, i) => (
+            <div key={i} className="text-center text-[11px] font-extrabold text-muted-foreground py-1">
+              {d}
+            </div>
+          ))}
+        </div>
 
-        <div className="flex flex-wrap gap-2 text-xs">
-          <span className={`px-2 py-1 rounded-full ${phaseColors[selectedDay.phase]}`}>
-            {selectedDay.phase.charAt(0).toUpperCase() + selectedDay.phase.slice(1)} phase
-          </span>
-
-          {selectedDay.isPeriodLogged && (
-            <span className="px-2 py-1 rounded-full bg-red-100 text-red-700">
-              Period logged
-            </span>
-          )}
-
-          {selectedDay.mood && (
-            <span className="px-2 py-1 rounded-full bg-primary/10 text-primary">
-              {moodEmojis[selectedDay.mood]} {selectedDay.mood}
-            </span>
-          )}
-
-          {selectedDay.hasSymptoms && (
-            <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground">
-              Has symptoms
-            </span>
-          )}
+        <div className="grid grid-cols-7 gap-1">
+          {days.map((day) => {
+            const selected = selectedDate === day.date
+            const mood = day.checkin?.mood
+            const hasSymptoms = !!day.checkin?.symptoms?.length
+            return (
+              <button
+                key={day.date}
+                type="button"
+                onClick={() => onSelectDay?.(day)}
+                aria-label={`${day.date}${day.isLogged ? ", period logged" : day.predicted ? `, predicted ${PHASES[day.predicted].label}` : ""}`}
+                aria-pressed={selected}
+                className={cn(
+                  "relative aspect-square rounded-2xl text-sm font-bold transition-all duration-200 active:scale-90 flex flex-col items-center justify-center",
+                  !day.isCurrentMonth && "opacity-35",
+                  day.isLogged
+                    ? "bg-phase-period text-white shadow-sm"
+                    : day.predicted === "period"
+                      ? "border-2 border-dashed border-phase-period/70 bg-phase-period/10 text-phase-period-ink"
+                      : day.predicted === "ovulation" || day.predicted === "fertile"
+                        ? PHASES[day.predicted].cell
+                        : "text-foreground hover:bg-muted",
+                  day.isToday && "ring-2 ring-primary ring-offset-2 ring-offset-card",
+                  selected && "scale-105 ring-2 ring-foreground/70 ring-offset-2 ring-offset-card",
+                )}
+              >
+                {day.isToday && (
+                  <span aria-hidden className="absolute -top-2 text-[10px]">
+                    💗
+                  </span>
+                )}
+                <span className="leading-none">{day.dayOfMonth}</span>
+                <span className="h-3 text-[10px] leading-3 mt-0.5" aria-hidden>
+                  {mood ? MOOD_EMOJI[mood] ?? "•" : day.predicted === "ovulation" ? "✨" : ""}
+                </span>
+                {hasSymptoms && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute top-1 right-1 h-1.5 w-1.5 rounded-full",
+                      day.isLogged ? "bg-white" : "bg-secondary",
+                    )}
+                  />
+                )}
+              </button>
+            )
+          })}
         </div>
       </div>
-    )}
-  </BloomCard>
-)
+
+      {/* Legend */}
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px] font-bold text-muted-foreground pt-1">
+        <Legend swatch="bg-phase-period" label="Period" />
+        <Legend swatch="border-2 border-dashed border-phase-period/70 bg-phase-period/10" label="Predicted" />
+        <Legend swatch="bg-phase-fertile/40" label="Fertile" />
+        <Legend swatch="bg-phase-ovulation/60" label="Ovulation" />
+        <Legend swatch="bg-secondary" label="Symptoms" round />
+      </div>
+    </BloomCard>
+  )
+}
+
+function Legend({ swatch, label, round }: { swatch: string; label: string; round?: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn(round ? "h-2 w-2 rounded-full" : "h-3.5 w-3.5 rounded-md", swatch)} />
+      {label}
+    </span>
+  )
 }
