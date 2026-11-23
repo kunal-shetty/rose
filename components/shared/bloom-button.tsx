@@ -11,7 +11,7 @@ const variantClasses = {
   primary: "bg-primary text-primary-foreground shadow-glow hover:brightness-105",
   secondary: "bg-secondary text-secondary-foreground hover:brightness-105",
   accent: "bg-gradient-to-r from-primary to-[color-mix(in_oklab,var(--primary),var(--accent)_45%)] text-primary-foreground shadow-glow hover:brightness-105",
-  soft: "bg-primary-soft text-primary hover:bg-primary/15",
+  soft: "bg-primary-soft text-primary-ink hover:bg-primary/15",
   outline: "border-2 border-border bg-card/60 text-foreground hover:bg-muted",
   ghost: "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
   danger: "border-2 border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10",
