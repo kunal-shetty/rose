@@ -62,7 +62,7 @@ export function CalendarView() {
               <h2 className="font-serif text-xl font-semibold text-foreground">{formatWeekday(selected.date)}</h2>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {selected.isToday && (
-                  <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">Today 💗</span>
+                  <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary-ink">Today 💗</span>
                 )}
                 {selected.isLogged && (
                   <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", PHASES.period.chip)}>
