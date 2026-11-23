@@ -1,98 +1,59 @@
 "use client"
 
 import { useState } from "react"
+import { PHASES, TIPS, type Phase } from "@/lib/constants"
+import { cn } from "@/lib/utils"
 import { BloomCard } from "../shared/bloom-card"
 
-interface WellnessTip {
-  title: string
-  description: string
-  icon: string
-  phase: string
-}
-
-const tips: WellnessTip[] = [
-  {
-    title: "Stay Hydrated",
-    description: "Your body is basically a dramatic houseplant right now. Water it and it will complain less.",
-    icon: "🧃",
-    phase: "period",
-  },
-  {
-    title: "Move a Little",
-    description: "No marathons today. A slow walk or lazy stretch counts — and your cramps will respect that.",
-    icon: "🚶‍♀️",
-    phase: "period",
-  },
-  {
-    title: "Iron-Rich Foods",
-    description: "Iron-rich food = more energy. Yes, eating properly is technically self-care and not just surviving.",
-    icon: "🍲",
-    phase: "period",
-  },
-  {
-    title: "Prioritise Sleep",
-    description: "Your only task right now is to sleep, rest, and ignore anyone who says 'just wake up early.'",
-    icon: "🛌",
-    phase: "period",
-  },
-  {
-    title: "Breathe Deep",
-    description: "Deep breaths in, dramatic thoughts out. The world is not ending. Probably.",
-    icon: "💭",
-    phase: "any",
-  },
-  {
-    title: "Fertile Window",
-    description: "Your energy tends to peak now. Great time to tackle big projects or try something new.",
-    icon: "🌸",
-    phase: "fertile",
-  },
-  {
-    title: "Ovulation Boost",
-    description: "You may feel more social and confident today. Lean into it — it's real, not imaginary.",
-    icon: "✨",
-    phase: "ovulation",
-  },
-  {
-    title: "Luteal Self-Care",
-    description: "Mood dips are normal in the second half of your cycle. Reduce stress and be kind to yourself.",
-    icon: "🫶",
-    phase: "normal",
-  },
-]
-
-export function WellnessTips() {
+export function WellnessTips({ phase }: { phase: Phase }) {
   const [expanded, setExpanded] = useState<number | null>(null)
 
-  // Show 4 tips
-  const visibleTips = tips.slice(0, 4)
+  // tips for the current phase first, then general ones
+  const matching = TIPS.filter((t) => t.phases !== "any" && t.phases.includes(phase))
+  const general = TIPS.filter((t) => t.phases === "any")
+  const visibleTips = [...matching, ...general].slice(0, 4)
 
   return (
-    <div className="space-y-3 w-full">
-      <h2 className="text-lg sm:text-xl font-serif text-foreground">Wellness suggestions</h2>
-      <div className="grid grid-cols-2 gap-3">
-        {visibleTips.map((tip, idx) => (
-          <BloomCard
-            key={idx}
-            variant="secondary"
-            className="hover:shadow-md transition-all cursor-pointer"
-            onClick={() => setExpanded(expanded === idx ? null : idx)}
-          >
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-2xl">{tip.icon}</span>
-                <span className="text-muted-foreground text-xs">{expanded === idx ? "▲" : "▼"}</span>
-              </div>
-              <h3 className="font-semibold text-sm text-foreground">{tip.title}</h3>
-              {expanded === idx ? (
-                <p className="text-xs text-muted-foreground leading-relaxed">{tip.description}</p>
-              ) : (
-                <p className="text-xs text-muted-foreground line-clamp-2">{tip.description}</p>
-              )}
-            </div>
-          </BloomCard>
-        ))}
+    <section className="space-y-3 w-full">
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-serif text-xl font-semibold text-foreground">Little care notes</h2>
+        <span className="text-xs font-bold text-muted-foreground">
+          for your {PHASES[phase].label.toLowerCase()} {PHASES[phase].emoji}
+        </span>
       </div>
-    </div>
+      <div className="grid grid-cols-2 gap-3">
+        {visibleTips.map((tip, idx) => {
+          const open = expanded === idx
+          return (
+            <BloomCard
+              key={tip.title}
+              variant={idx % 2 === 0 ? "soft" : "secondary"}
+              role="button"
+              tabIndex={0}
+              aria-expanded={open}
+              className={cn(
+                "cursor-pointer transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.98] p-4",
+                open && "col-span-2",
+              )}
+              onClick={() => setExpanded(open ? null : idx)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault()
+                  setExpanded(open ? null : idx)
+                }
+              }}
+            >
+              <div className="space-y-1.5">
+                <span className="text-3xl block">{tip.icon}</span>
+                <h3 className="font-bold text-sm text-foreground">{tip.title}</h3>
+                <p className={cn("text-xs text-muted-foreground leading-relaxed", !open && "line-clamp-2")}>
+                  {tip.description}
+                </p>
+              </div>
+            </BloomCard>
+          )
+        })}
+      </div>
+    </section>
   )
 }
