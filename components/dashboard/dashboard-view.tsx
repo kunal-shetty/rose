@@ -39,7 +39,7 @@ export function DashboardView({ onNavigate }: { onNavigate?: (tab: DashboardTab)
         <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
           {name ? (
             <>
-              Hey, <span className="text-primary">{name}</span> 🌸
+              Hey, <span className="text-primary-ink">{name}</span> 🌸
             </>
           ) : (
             <>Hey you 🌸</>
