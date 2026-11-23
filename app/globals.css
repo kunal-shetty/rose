@@ -5,26 +5,28 @@
 
 /* ---------- Rose palette: blush, lavender, peach & cream ---------- */
 :root {
-  --background: #fff7f6;
+  --background: #fff8ea;
   --foreground: #3d2b35;
   --card: #ffffff;
   --card-foreground: #3d2b35;
   --popover: #ffffff;
   --popover-foreground: #3d2b35;
-  --primary: #e8628c;
-  --primary-foreground: #ffffff;
-  --primary-soft: #fde4ec;
+  --primary: #ffd166;
+  --primary-foreground: #3d2b35;
+  --primary-soft: #fff1c7;
+  /* readable golden text on light backgrounds */
+  --primary-ink: #8f6100;
   --secondary: #c9b8f5;
   --secondary-foreground: #3d2b35;
-  --accent: #ffc9a8;
+  --accent: #f7a1c4;
   --accent-foreground: #3d2b35;
-  --muted: #fbeef1;
-  --muted-foreground: #8a6f7c;
+  --muted: #f8eee0;
+  --muted-foreground: #8a7270;
   --destructive: #d9435b;
   --destructive-foreground: #ffffff;
-  --border: #f3dbe2;
+  --border: #f0dfca;
   --input: #ffffff;
-  --ring: #e8628c;
+  --ring: #e0a800;
 
   /* cycle phases */
   --phase-period: #f06b8f;
@@ -38,22 +40,22 @@
   --phase-luteal: #a98bfa;
   --phase-luteal-ink: #6343c4;
 
-  --chart-1: #e8628c;
+  --chart-1: #ffd166;
   --chart-2: #a98bfa;
   --chart-3: #ffa877;
   --chart-4: #6cc4a1;
   --chart-5: #f5c242;
   --radius: 1.25rem;
-  --sidebar: #fff7f6;
+  --sidebar: #fff8ea;
   --sidebar-foreground: #3d2b35;
-  --sidebar-primary: #e8628c;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #fde4ec;
+  --sidebar-primary: #ffd166;
+  --sidebar-primary-foreground: #3d2b35;
+  --sidebar-accent: #fff1c7;
   --sidebar-accent-foreground: #3d2b35;
-  --sidebar-border: #f3dbe2;
-  --sidebar-ring: #e8628c;
+  --sidebar-border: #f0dfca;
+  --sidebar-ring: #e0a800;
 
-  --glow: 0 10px 30px -12px rgb(232 98 140 / 0.35);
+  --glow: 0 10px 30px -12px rgb(224 168 0 / 0.35);
   color-scheme: light;
 }
 
@@ -64,12 +66,13 @@
   --card-foreground: #fbe9f0;
   --popover: #2a1e2d;
   --popover-foreground: #fbe9f0;
-  --primary: #f589ab;
-  --primary-foreground: #2a1420;
-  --primary-soft: #4a2638;
+  --primary: #ffd166;
+  --primary-foreground: #2a1e10;
+  --primary-soft: #4a3a1c;
+  --primary-ink: #ffd166;
   --secondary: #9d86e8;
   --secondary-foreground: #1d1420;
-  --accent: #ffb58c;
+  --accent: #f7a1c4;
   --accent-foreground: #1d1420;
   --muted: #352739;
   --muted-foreground: #c6a9b8;
@@ -77,7 +80,7 @@
   --destructive-foreground: #1d1420;
   --border: #46334a;
   --input: #2a1e2d;
-  --ring: #f589ab;
+  --ring: #ffd166;
 
   --phase-period: #ff8fb0;
   --phase-period-ink: #ffc4d6;
@@ -90,19 +93,19 @@
   --phase-luteal: #b9a1ff;
   --phase-luteal-ink: #ddd0ff;
 
-  --chart-1: #f589ab;
+  --chart-1: #ffd166;
   --chart-2: #b9a1ff;
   --chart-3: #ffb98c;
   --chart-4: #7fd6b3;
   --chart-5: #ffd66b;
   --sidebar: #2a1e2d;
   --sidebar-foreground: #fbe9f0;
-  --sidebar-primary: #f589ab;
-  --sidebar-primary-foreground: #2a1420;
-  --sidebar-accent: #4a2638;
+  --sidebar-primary: #ffd166;
+  --sidebar-primary-foreground: #2a1e10;
+  --sidebar-accent: #4a3a1c;
   --sidebar-accent-foreground: #fbe9f0;
   --sidebar-border: #46334a;
-  --sidebar-ring: #f589ab;
+  --sidebar-ring: #ffd166;
 
   --glow: 0 10px 30px -12px rgb(0 0 0 / 0.6);
   color-scheme: dark;
@@ -120,6 +123,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
