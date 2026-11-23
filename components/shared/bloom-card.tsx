@@ -6,7 +6,7 @@ interface BloomCardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClasses = {
-  default: "bg-card border border-border/70 shadow-[0_4px_20px_-12px_rgb(232_98_140/0.25)]",
+  default: "bg-card border border-border/70 shadow-[0_4px_20px_-12px_rgb(200_150_40/0.28)]",
   accent: "bg-accent/20 border border-accent/40",
   secondary: "bg-secondary/15 border border-secondary/30",
   soft: "bg-primary-soft/70 border border-primary/15",
