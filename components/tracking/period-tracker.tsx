@@ -1,52 +1,46 @@
 "use client"
 
 import { useState } from "react"
+import { toast } from "sonner"
 import { storage, type PeriodData } from "@/lib/storage"
+import { FLOW_LEVELS, MOODS, SYMPTOMS } from "@/lib/constants"
+import { findNearbyPeriod } from "@/lib/cycle"
+import { formatMedium, todayISO } from "@/lib/dates"
+import { useBloomData } from "@/hooks/use-bloom-storage"
 import { BloomButton } from "../shared/bloom-button"
 import { BloomCard } from "../shared/bloom-card"
+import { Chip } from "../shared/chip"
+import { DateField, fieldClass } from "../shared/date-field"
+import { useConfirm } from "../shared/confirm-dialog"
+import { useHeartBurst } from "../shared/heart-burst"
 
 interface PeriodTrackerProps {
   onPeriodSaved?: () => void
+  /** pre-fill the start date (e.g. from the calendar) */
+  initialStartDate?: string
+  /** start expanded */
+  defaultOpen?: boolean
+  onCancel?: () => void
 }
 
-const FLOW_LEVELS: Array<PeriodData["flowLevel"]> = ["light", "medium", "heavy"]
-const SYMPTOMS = ["Cramps", "Headache", "Fatigue", "Bloating", "Mood swings", "Backache", "Acne", "Tender breasts"]
-const MOODS = [
-  { name: "Happy", emoji: "😊" },
-  { name: "Calm", emoji: "😌" },
-  { name: "Tired", emoji: "😴" },
-  { name: "Irritable", emoji: "😤" },
-  { name: "Sad", emoji: "😢" },
-  { name: "Anxious", emoji: "😰" },
-]
-
-export function PeriodTracker({ onPeriodSaved }: PeriodTrackerProps) {
-  const [isExpanded, setIsExpanded] = useState(false)
-  const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0])
+export function PeriodTracker({ onPeriodSaved, initialStartDate, defaultOpen, onCancel }: PeriodTrackerProps) {
+  const { periods, profile } = useBloomData()
+  const confirm = useConfirm()
+  const { celebrate, burst } = useHeartBurst()
+  const [isExpanded, setIsExpanded] = useState(!!defaultOpen)
+  const [startDate, setStartDate] = useState(initialStartDate ?? todayISO())
   const [endDate, setEndDate] = useState("")
   const [flowLevel, setFlowLevel] = useState<PeriodData["flowLevel"]>("medium")
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([])
-  const [selectedMood, setSelectedMood] = useState<string>("")
+  const [selectedMood, setSelectedMood] = useState("")
   const [notes, setNotes] = useState("")
 
-  const handleSave = () => {
-    const period: PeriodData = {
-      id: `period_${Date.now()}`,
-      startDate,
-      endDate: endDate || undefined,
-      flowLevel,
-      symptoms: selectedSymptoms,
-      mood: selectedMood || undefined,
-      notes: notes || undefined,
-    }
-    storage.savePeriod(period)
-    resetForm()
-    onPeriodSaved?.()
-  }
+  const today = todayISO()
+  const endInvalid = !!endDate && endDate < startDate
 
   const resetForm = () => {
     setIsExpanded(false)
-    setStartDate(new Date().toISOString().split("T")[0])
+    setStartDate(initialStartDate ?? todayISO())
     setEndDate("")
     setFlowLevel("medium")
     setSelectedSymptoms([])
@@ -54,123 +48,158 @@ export function PeriodTracker({ onPeriodSaved }: PeriodTrackerProps) {
     setNotes("")
   }
 
+  const handleCancel = () => {
+    resetForm()
+    onCancel?.()
+  }
+
+  const handleSave = async () => {
+    if (!startDate || endInvalid) return
+    const nearby = findNearbyPeriod(periods, startDate, profile?.periodDuration ?? 5)
+    if (nearby) {
+      const ok = await confirm({
+        title: "Already logged?",
+        message: `You have a period starting ${formatMedium(nearby.startDate)}. Save this as a separate period anyway? (You can edit the existing one in History.)`,
+        confirmText: "Save anyway",
+        emoji: "🤔",
+      })
+      if (!ok) return
+    }
+    const period: PeriodData = {
+      id: `period_${Date.now()}`,
+      startDate,
+      endDate: endDate || undefined,
+      flowLevel,
+      symptoms: selectedSymptoms,
+      mood: selectedMood || undefined,
+      notes: notes.trim() || undefined,
+    }
+    storage.savePeriod(period)
+    celebrate()
+    toast.success("Period logged 🌷", { description: "Rose updated your predictions." })
+    resetForm()
+    onPeriodSaved?.()
+  }
+
   const toggleSymptom = (symptom: string) =>
-    setSelectedSymptoms((prev) =>
-      prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]
-    )
+    setSelectedSymptoms((prev) => (prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]))
 
   if (!isExpanded) {
     return (
-      <BloomButton onClick={() => setIsExpanded(true)} variant="accent" size="lg" className="w-full">
-        + Log Period
-      </BloomButton>
+      <div className="relative">
+        {burst}
+        <BloomButton onClick={() => setIsExpanded(true)} variant="accent" size="lg" className="w-full">
+          🌷 Log a period
+        </BloomButton>
+      </div>
     )
   }
 
   return (
-    <BloomCard variant="accent" className="space-y-4">
-      <h3 className="font-serif text-lg text-foreground">Log your period</h3>
+    <BloomCard variant="soft" className="relative space-y-5 animate-in fade-in zoom-in-95 duration-300">
+      {burst}
+      <h3 className="font-serif text-lg font-semibold text-foreground">Log your period 🌷</h3>
 
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-sm font-medium text-foreground block mb-1">Start date</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 text-sm"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-foreground block mb-1">End date <span className="text-muted-foreground font-normal">(optional)</span></label>
-            <input
-              type="date"
-              value={endDate}
-              min={startDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 text-sm"
-            />
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3">
+        <DateField
+          id="period-start"
+          label="Started"
+          value={startDate}
+          max={today}
+          onChange={(v) => {
+            setStartDate(v)
+            if (endDate && v > endDate) setEndDate("")
+          }}
+        />
+        <DateField
+          id="period-end"
+          label={
+            <>
+              Ended <span className="font-semibold text-muted-foreground">(optional)</span>
+            </>
+          }
+          value={endDate}
+          min={startDate}
+          max={today}
+          onChange={setEndDate}
+        />
+      </div>
+      {!endDate && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Still going? Leave “Ended” empty and tap “My period ended” on Home when it's over.
+        </p>
+      )}
 
-        <div>
-          <label className="text-sm font-medium text-foreground block mb-2">Flow level</label>
-          <div className="flex gap-2">
-            {FLOW_LEVELS.map((level) => (
-              <button
-                key={level}
-                onClick={() => setFlowLevel(level)}
-                className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${
-                  flowLevel === level
-                    ? "bg-accent text-accent-foreground shadow-md ring-2 ring-accent/40"
-                    : "bg-background border border-border text-foreground hover:border-accent/50"
-                }`}
-              >
-                {level === "light" ? "🩸" : level === "medium" ? "🩸🩸" : "🩸🩸🩸"}{" "}
-                {level.charAt(0).toUpperCase() + level.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-foreground block mb-2">How are you feeling?</label>
-          <div className="grid grid-cols-3 gap-2">
-            {MOODS.map((mood) => (
-              <button
-                key={mood.name}
-                onClick={() => setSelectedMood(selectedMood === mood.name ? "" : mood.name)}
-                className={`py-2 px-2 rounded-lg text-xs font-medium transition-all flex flex-col items-center gap-1 ${
-                  selectedMood === mood.name
-                    ? "bg-primary text-primary-foreground shadow-md ring-2 ring-primary/40"
-                    : "bg-background border border-border text-foreground hover:border-primary/40"
-                }`}
-              >
-                <span className="text-lg">{mood.emoji}</span>
-                {mood.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-foreground block mb-2">Symptoms</label>
-          <div className="grid grid-cols-2 gap-2">
-            {SYMPTOMS.map((symptom) => (
-              <button
-                key={symptom}
-                onClick={() => toggleSymptom(symptom)}
-                className={`py-2 px-3 rounded-lg text-xs transition-all text-left ${
-                  selectedSymptoms.includes(symptom)
-                    ? "bg-secondary text-secondary-foreground ring-2 ring-secondary/40"
-                    : "bg-background border border-border text-foreground hover:border-secondary/50"
-                }`}
-              >
-                {selectedSymptoms.includes(symptom) ? "✓ " : ""}{symptom}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-foreground block mb-1">Notes <span className="text-muted-foreground font-normal">(optional)</span></label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="How are you feeling today?"
-            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 resize-none text-sm"
-            rows={2}
-          />
+      <div>
+        <p className="text-sm font-bold text-foreground mb-2">Flow</p>
+        <div className="grid grid-cols-3 gap-2">
+          {FLOW_LEVELS.map((level) => (
+            <Chip
+              key={level.id}
+              selected={flowLevel === level.id}
+              onClick={() => setFlowLevel(level.id)}
+              className="flex flex-col items-center gap-0.5 py-2.5"
+            >
+              <span className="tracking-tighter">{"🩸".repeat(level.drops)}</span>
+              {level.label}
+            </Chip>
+          ))}
         </div>
       </div>
 
-      <div className="flex gap-2 pt-2">
-        <BloomButton onClick={resetForm} variant="outline" className="flex-1">
+      <div>
+        <p className="text-sm font-bold text-foreground mb-2">How are you feeling?</p>
+        <div className="grid grid-cols-4 gap-2">
+          {MOODS.map((mood) => (
+            <Chip
+              key={mood.name}
+              selected={selectedMood === mood.name}
+              onClick={() => setSelectedMood(selectedMood === mood.name ? "" : mood.name)}
+              className="flex flex-col items-center gap-0.5 px-1 py-2"
+            >
+              <span className="text-xl">{mood.emoji}</span>
+              <span className="text-[10px]">{mood.name}</span>
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="text-sm font-bold text-foreground mb-2">Symptoms</p>
+        <div className="flex flex-wrap gap-2">
+          {SYMPTOMS.map((symptom) => (
+            <Chip
+              key={symptom}
+              tone="secondary"
+              selected={selectedSymptoms.includes(symptom)}
+              onClick={() => toggleSymptom(symptom)}
+            >
+              {selectedSymptoms.includes(symptom) ? "✓ " : ""}
+              {symptom}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      <label className="block space-y-1.5">
+        <span className="text-sm font-bold text-foreground">
+          Notes <span className="font-semibold text-muted-foreground">(optional)</span>
+        </span>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Anything you want to remember…"
+          className={`${fieldClass} resize-none text-sm`}
+          rows={2}
+        />
+      </label>
+
+      <div className="flex gap-2">
+        <BloomButton onClick={handleCancel} variant="outline" className="flex-1">
           Cancel
         </BloomButton>
-        <BloomButton onClick={handleSave} variant="accent" className="flex-1">
-          Save Period
+        <BloomButton onClick={handleSave} disabled={!startDate || endInvalid} className="flex-1">
+          Save period
         </BloomButton>
       </div>
     </BloomCard>
