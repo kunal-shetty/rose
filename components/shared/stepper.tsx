@@ -24,7 +24,7 @@ export function Stepper({ label, value, min, max, unit = "days", hint, onChange 
           onClick={() => set(value - 1)}
           disabled={value <= min}
           aria-label={`Decrease ${label}`}
-          className="h-12 w-12 rounded-full bg-card border-2 border-border flex items-center justify-center text-primary active:scale-90 transition-transform disabled:opacity-40"
+          className="h-12 w-12 rounded-full bg-card border-2 border-border flex items-center justify-center text-primary-ink active:scale-90 transition-transform disabled:opacity-40"
         >
           <Minus className="h-5 w-5" strokeWidth={3} />
         </button>
