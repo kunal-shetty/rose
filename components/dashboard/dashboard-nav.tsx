@@ -1,33 +1,46 @@
 "use client"
 
+import { BookHeart, CalendarHeart, House, Settings, Sparkles } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+export type DashboardTab = "home" | "calendar" | "insights" | "history" | "settings"
+
 interface DashboardNavProps {
-  currentTab: string
-  onTabChange: (tab: string) => void
+  currentTab: DashboardTab
+  onTabChange: (tab: DashboardTab) => void
 }
 
-export function DashboardNav({ currentTab, onTabChange }: DashboardNavProps) {
-  const tabs = [
-    { id: "home", label: "Home" },
-    { id: "tracking", label: "History" },
-    { id: "settings", label: "Settings" },
-  ]
+const TABS: Array<{ id: DashboardTab; label: string; Icon: typeof House }> = [
+  { id: "home", label: "Home", Icon: House },
+  { id: "calendar", label: "Calendar", Icon: CalendarHeart },
+  { id: "insights", label: "Insights", Icon: Sparkles },
+  { id: "history", label: "History", Icon: BookHeart },
+  { id: "settings", label: "Settings", Icon: Settings },
+]
 
+export function DashboardNav({ currentTab, onTabChange }: DashboardNavProps) {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border shadow-xl">
-      <div className="max-w-2xl mx-auto flex justify-around">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => onTabChange(tab.id)}
-            className={`flex-1 py-3 sm:py-4 px-2 text-center transition-all active:scale-95 ${
-              currentTab === tab.id
-                ? "text-primary border-t-4 border-primary font-semibold"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="text-xs sm:text-sm font-medium">{tab.label}</span>
-          </button>
-        ))}
+    <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-safe pointer-events-none">
+      <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-1 rounded-full border border-border/70 bg-card/85 p-1.5 shadow-glow backdrop-blur-lg">
+        {TABS.map(({ id, label, Icon }) => {
+          const active = currentTab === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onTabChange(id)}
+              aria-current={active ? "page" : undefined}
+              aria-label={label}
+              className={cn(
+                "flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition-all duration-300 active:scale-90",
+                active ? "bg-primary text-primary-foreground shadow-glow" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className={cn("h-5 w-5 transition-transform", active && "scale-110")} strokeWidth={active ? 2.5 : 2} />
+              <span>{label}</span>
+            </button>
+          )
+        })}
       </div>
     </nav>
   )
