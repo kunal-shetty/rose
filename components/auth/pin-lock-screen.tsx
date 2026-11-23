@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { BloomCard } from "../shared/bloom-card"
-import { BloomButton } from "../shared/bloom-button"
+import { Petals } from "../shared/petals"
+import { PinPad } from "./pin-pad"
 
 interface PinLockScreenProps {
   onUnlock: (pin: string) => boolean
@@ -11,45 +11,49 @@ interface PinLockScreenProps {
 export function PinLockScreen({ onUnlock }: PinLockScreenProps) {
   const [pin, setPin] = useState("")
   const [error, setError] = useState(false)
+  const [wrong, setWrong] = useState(false)
+  const [attempts, setAttempts] = useState(0)
 
-  const handleSubmit = () => {
-    if (onUnlock(pin)) {
+  const handleComplete = (value: string) => {
+    if (onUnlock(value)) return
+    setError(true)
+    setWrong(true)
+    setAttempts((a) => a + 1)
+    setTimeout(() => {
       setPin("")
       setError(false)
-    } else {
-      setError(true)
-      setPin("")
-      setTimeout(() => setError(false), 2000)
-    }
+    }, 500)
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-primary/5 to-accent/10 flex items-center justify-center p-4">
-      <BloomCard className="w-full max-w-sm space-y-6">
-        <div className="space-y-2 text-center">
-          <div className="text-4xl font-serif text-primary">Rose</div>
-          <p className="text-muted-foreground">Enter your PIN to continue</p>
+    <main className="min-h-dvh flex flex-col items-center justify-center px-6 py-10">
+      <Petals count={6} />
+      <div className="w-full max-w-sm space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="text-center space-y-3">
+          <div className="text-6xl animate-float">🌹</div>
+          <h1 className="font-serif text-4xl font-semibold text-foreground">Rose</h1>
+          <p className="text-muted-foreground font-medium">
+            {wrong ? "Oops, that's not it — try again 💭" : "Welcome back! Enter your PIN"}
+          </p>
         </div>
 
-        <div className="space-y-4">
-          <input
-            type="password"
-            value={pin}
-            onChange={(e) => setPin(e.target.value.slice(0, 4))}
-            maxLength={4}
-            className={`w-full px-4 py-4 rounded-lg border-2 bg-background text-foreground text-center text-4xl tracking-widest focus:outline-none transition-colors ${
-              error
-                ? "border-destructive/50 focus:ring-2 focus:ring-destructive/50"
-                : "border-border focus:ring-2 focus:ring-primary/50"
-            }`}
-          />
-          {error && <p className="text-sm text-destructive text-center">Incorrect PIN. Please try again.</p>}
-        </div>
+        <PinPad
+          value={pin}
+          onChange={(v) => {
+            if (v.length > pin.length) setWrong(false)
+            setPin(v)
+          }}
+          onComplete={handleComplete}
+          error={error}
+        />
 
-        <BloomButton onClick={handleSubmit} disabled={pin.length < 4} className="w-full">
-          Unlock
-        </BloomButton>
-      </BloomCard>
-    </div>
+        {attempts >= 3 && (
+          <p className="text-center text-xs text-muted-foreground leading-relaxed">
+            Forgot your PIN? It's stored only on this device, so it can't be reset remotely. Clearing the app's data
+            in Android settings removes the PIN — and your logs too.
+          </p>
+        )}
+      </div>
+    </main>
   )
 }
