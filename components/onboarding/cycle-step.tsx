@@ -1,7 +1,10 @@
 "use client"
 
+import { todayISO } from "@/lib/dates"
 import { BloomButton } from "../shared/bloom-button"
 import { BloomCard } from "../shared/bloom-card"
+import { DateField } from "../shared/date-field"
+import { Stepper } from "../shared/stepper"
 
 interface CycleStepProps {
   lastPeriodStart: string
@@ -25,63 +28,45 @@ export function CycleStep({
   onPrev,
 }: CycleStepProps) {
   return (
-    <BloomCard className="space-y-6">
-      <div className="space-y-2">
-        <h2 className="text-2xl font-serif text-foreground">Let's understand your cycle</h2>
-        <p className="text-sm text-muted-foreground">These details help us predict your patterns</p>
+    <BloomCard variant="glass" className="space-y-6 p-6">
+      <div className="space-y-2 text-center">
+        <div className="text-5xl">🗓️</div>
+        <h2 className="font-serif text-2xl font-semibold text-foreground">Let's learn your rhythm</h2>
+        <p className="text-sm text-muted-foreground">Best guesses are perfect — Rose learns as you log</p>
       </div>
 
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-foreground block">When did your last period start?</label>
-          <input
-            type="date"
-            value={lastPeriodStart}
-            onChange={(e) => onLastPeriodChange(e.target.value)}
-            className="w-full px-4 py-2 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-        </div>
+      <div className="space-y-5">
+        <DateField
+          id="onboarding-last-period"
+          label="When did your last period start?"
+          value={lastPeriodStart}
+          max={todayISO()}
+          onChange={onLastPeriodChange}
+        />
 
-        <div className="space-y-3">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground block">
-              Average cycle length: <span className="text-primary font-semibold">{averageCycleLength} days</span>
-            </label>
-            <input
-              type="range"
-              min="20"
-              max="40"
-              value={averageCycleLength}
-              onChange={(e) => onCycleLengthChange(Number(e.target.value))}
-              className="w-full accent-primary"
-            />
-            <p className="text-xs text-muted-foreground">The typical is 28 days, but every person is different</p>
-          </div>
-        </div>
+        <Stepper
+          label="Usual cycle length"
+          value={averageCycleLength}
+          min={20}
+          max={45}
+          onChange={onCycleLengthChange}
+          hint="Day 1 of one period to day 1 of the next. 28 is common, but everyone's different!"
+        />
 
-        <div className="space-y-3">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground block">
-              Period duration: <span className="text-secondary font-semibold">{periodDuration} days</span>
-            </label>
-            <input
-              type="range"
-              min="2"
-              max="10"
-              value={periodDuration}
-              onChange={(e) => onPeriodDurationChange(Number(e.target.value))}
-              className="w-full accent-secondary"
-            />
-            <p className="text-xs text-muted-foreground">How many days your period typically lasts</p>
-          </div>
-        </div>
+        <Stepper
+          label="Period usually lasts"
+          value={periodDuration}
+          min={2}
+          max={10}
+          onChange={onPeriodDurationChange}
+        />
       </div>
 
-      <div className="flex gap-3 pt-4">
+      <div className="flex gap-3">
         <BloomButton onClick={onPrev} variant="outline" className="flex-1">
           Back
         </BloomButton>
-        <BloomButton onClick={onNext} className="flex-1">
+        <BloomButton onClick={onNext} disabled={!lastPeriodStart} className="flex-1">
           Next
         </BloomButton>
       </div>
