@@ -101,7 +101,7 @@ export function MonthlyCalendar({ selectedDate, onSelectDay }: MonthlyCalendarPr
           <button
             type="button"
             onClick={() => setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1))}
-            className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary"
+            className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary-ink"
           >
             Back to today
           </button>
@@ -148,7 +148,7 @@ export function MonthlyCalendar({ selectedDate, onSelectDay }: MonthlyCalendarPr
                       : day.predicted === "ovulation" || day.predicted === "fertile"
                         ? PHASES[day.predicted].cell
                         : "text-foreground hover:bg-muted",
-                  day.isToday && "ring-2 ring-primary ring-offset-2 ring-offset-card",
+                  day.isToday && "ring-2 ring-primary-ink ring-offset-2 ring-offset-card",
                   selected && "scale-105 ring-2 ring-foreground/70 ring-offset-2 ring-offset-card",
                 )}
               >
