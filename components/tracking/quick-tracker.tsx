@@ -132,7 +132,7 @@ export function QuickTracker({ date, onLogged, embedded }: QuickTrackerProps) {
           className={`${fieldClass} resize-none text-sm`}
         />
       ) : (
-        <button type="button" onClick={() => setShowNotes(true)} className="text-xs font-bold text-primary hover:underline">
+        <button type="button" onClick={() => setShowNotes(true)} className="text-xs font-bold text-primary-ink hover:underline">
           + Add a note
         </button>
       )}
