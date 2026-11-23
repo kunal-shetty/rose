@@ -20,7 +20,7 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
         <div className="text-7xl animate-float">🌹</div>
         <h1 className="font-serif text-4xl font-semibold text-foreground leading-tight">
           Hi there, <br />
-          welcome to <span className="text-primary">Rose</span>
+          welcome to <span className="text-primary-ink">Rose</span>
         </h1>
         <p className="text-base text-muted-foreground leading-relaxed max-w-xs mx-auto">
           Your cosy little space to track your cycle, understand your body, and feel supported.
