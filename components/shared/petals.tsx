@@ -39,7 +39,7 @@ export function Petals({ count = 8 }: { count?: number }) {
       {petals.map((p, i) => (
         <span
           key={i}
-          className="absolute top-0 animate-petal opacity-0 text-primary/40 select-none"
+          className="absolute top-0 animate-petal opacity-0 text-primary-ink/40 select-none"
           style={
             {
               left: `${p.left}%`,
