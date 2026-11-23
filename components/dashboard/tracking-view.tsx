@@ -134,7 +134,7 @@ export function TrackingView() {
                         </span>
                       )}
                       {period.mood && (
-                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary">
+                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary-ink">
                           {MOOD_EMOJI[period.mood]} {period.mood}
                         </span>
                       )}
