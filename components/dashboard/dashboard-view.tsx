@@ -1,113 +1,73 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useProfile } from "@/hooks/use-bloom-storage"
-import { storage, type PeriodData } from "@/lib/storage"
-import { BloomCard } from "../shared/bloom-card"
-import { PeriodTracker } from "../tracking/period-tracker"
+import { useMemo } from "react"
+import { ChevronRight } from "lucide-react"
+import { useBloomData } from "@/hooks/use-bloom-storage"
+import { getCycleContext } from "@/lib/cycle"
+import { AFFIRMATIONS } from "@/lib/constants"
+import { diffDays, todayISO } from "@/lib/dates"
 import { CycleStats } from "../tracking/cycle-stats"
 import { QuickTracker } from "../tracking/quick-tracker"
-import { MonthlyCalendar } from "./monthly-calendar"
-import { InsightsDashboard } from "../insights/insights-dashboard"
+import { PeriodTracker } from "../tracking/period-tracker"
 import { WellnessTips } from "./wellness-tips"
+import type { DashboardTab } from "./dashboard-nav"
 
-export function DashboardView() {
-  const { profile, isLoaded } = useProfile()
-  const [refreshKey, setRefreshKey] = useState(0)
-  const [recentPeriods, setRecentPeriods] = useState<PeriodData[]>([])
+function greeting(hour: number) {
+  if (hour < 5) return { text: "Up late", emoji: "🌙" }
+  if (hour < 12) return { text: "Good morning", emoji: "☀️" }
+  if (hour < 17) return { text: "Good afternoon", emoji: "🌤️" }
+  if (hour < 21) return { text: "Good evening", emoji: "🌇" }
+  return { text: "Sweet dreams soon", emoji: "🌙" }
+}
 
-  useEffect(() => {
-    if (isLoaded) {
-      const periods = storage
-        .getPeriods()
-        .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())
-      setRecentPeriods(periods.slice(0, 3))
-    }
-  }, [isLoaded, refreshKey])
+export function DashboardView({ onNavigate }: { onNavigate?: (tab: DashboardTab) => void }) {
+  const { profile, periods } = useBloomData()
+  const ctx = useMemo(() => (profile ? getCycleContext(profile, periods) : null), [profile, periods])
 
-  const handleRefresh = () => setRefreshKey((k) => k + 1)
+  if (!profile || !ctx) return null
 
-  if (!isLoaded || !profile) {
-    return (
-      <div className="p-4 text-center">
-        <p className="text-muted-foreground">Loading...</p>
-      </div>
-    )
-  }
+  const hello = greeting(new Date().getHours())
+  const affirmation = AFFIRMATIONS[Math.abs(diffDays("2024-01-01", todayISO())) % AFFIRMATIONS.length]
+  const name = profile.name && profile.name !== "You" ? profile.name : ""
 
   return (
-    <div className="space-y-4 sm:space-y-6 p-4 sm:p-6 pb-24 w-full max-w-2xl mx-auto">
-      {/* Header */}
-      <div className="space-y-1">
-        <h1 className="text-3xl sm:text-4xl font-serif text-foreground">
-          Hey, {profile.name || "you"} 🌸
+    <div className="space-y-5 w-full">
+      <header className="space-y-1 pt-1">
+        <p className="text-sm font-bold text-muted-foreground">
+          {hello.text} {hello.emoji}
+        </p>
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
+          {name ? (
+            <>
+              Hey, <span className="text-primary">{name}</span> 🌸
+            </>
+          ) : (
+            <>Hey you 🌸</>
+          )}
         </h1>
-      </div>
+        <p className="text-sm text-muted-foreground font-medium">{affirmation}</p>
+      </header>
 
-      {/* Cycle Stats */}
-      <CycleStats profile={profile} refreshKey={refreshKey} />
+      <CycleStats />
 
-      {/* Daily Check-in */}
-      <QuickTracker onLogged={handleRefresh} />
+      <QuickTracker />
 
-      {/* Log Period */}
-      <div className="space-y-2">
-        <h2 className="text-base font-semibold text-foreground">Period logging</h2>
-        <PeriodTracker onPeriodSaved={handleRefresh} />
-      </div>
+      <PeriodTracker />
 
-      {/* Monthly Calendar */}
-      <MonthlyCalendar profile={profile} refreshKey={refreshKey} />
+      <button
+        type="button"
+        onClick={() => onNavigate?.("calendar")}
+        className="flex w-full items-center gap-3 rounded-3xl border border-border/70 bg-card px-4 py-3.5 text-left transition-all hover:-translate-y-0.5 active:scale-[0.98]"
+      >
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary/25 text-2xl">🗓️</span>
+        <span className="flex-1">
+          <span className="block text-sm font-bold text-foreground">Peek at your calendar</span>
+          <span className="block text-xs text-muted-foreground">See predictions & log any day</span>
+        </span>
+        <ChevronRight className="h-5 w-5 text-muted-foreground" />
+      </button>
 
-      {/* Insights Section */}
-      <div className="space-y-3 w-full">
-        <h2 className="text-lg sm:text-xl font-serif text-foreground">Your insights</h2>
-        <InsightsDashboard profile={profile} refreshKey={refreshKey} />
-      </div>
-
-      {/* Wellness Tips */}
-      <WellnessTips />
-
-      {/* Recent Periods */}
-      {recentPeriods.length > 0 && (
-        <div className="space-y-3 w-full">
-          <h2 className="text-lg sm:text-xl font-serif text-foreground">Recent logs</h2>
-          <div className="space-y-2">
-            {recentPeriods.map((period) => (
-              <BloomCard key={period.id} variant="secondary" className="hover:shadow-md transition-shadow">
-                <div className="flex justify-between items-start gap-3">
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      {new Date(period.startDate + "T00:00:00").toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </p>
-                    {period.mood && (
-                      <p className="text-xs text-primary font-medium">Mood: {period.mood}</p>
-                    )}
-                    {period.symptoms && period.symptoms.length > 0 && (
-                      <p className="text-xs text-muted-foreground line-clamp-1">{period.symptoms.join(", ")}</p>
-                    )}
-                  </div>
-                  <span
-                    className={`text-xs font-bold px-2 py-1 rounded-full flex-shrink-0 ${
-                      period.flowLevel === "light"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : period.flowLevel === "medium"
-                          ? "bg-orange-100 text-orange-700"
-                          : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {period.flowLevel.charAt(0).toUpperCase() + period.flowLevel.slice(1)}
-                  </span>
-                </div>
-              </BloomCard>
-            ))}
-          </div>
-        </div>
-      )}
+      <WellnessTips phase={ctx.phase} />
     </div>
   )
 }
