@@ -1,34 +1,45 @@
 import type React from "react"
+import { cn } from "@/lib/utils"
 
 interface BloomButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  children: React.ReactNode
-  variant?: "primary" | "secondary" | "accent" | "outline"
+  variant?: "primary" | "secondary" | "accent" | "soft" | "outline" | "ghost" | "danger"
   size?: "sm" | "md" | "lg"
+  ref?: React.Ref<HTMLButtonElement>
+}
+
+const variantClasses = {
+  primary: "bg-primary text-primary-foreground shadow-glow hover:brightness-105",
+  secondary: "bg-secondary text-secondary-foreground hover:brightness-105",
+  accent: "bg-gradient-to-r from-primary to-[color-mix(in_oklab,var(--primary),var(--accent)_45%)] text-primary-foreground shadow-glow hover:brightness-105",
+  soft: "bg-primary-soft text-primary hover:bg-primary/15",
+  outline: "border-2 border-border bg-card/60 text-foreground hover:bg-muted",
+  ghost: "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+  danger: "border-2 border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10",
+}
+
+const sizeClasses = {
+  sm: "px-3.5 py-2 text-sm",
+  md: "px-5 py-3 text-[15px]",
+  lg: "px-6 py-3.5 text-base",
 }
 
 export function BloomButton({
   children,
   variant = "primary",
   size = "md",
-  className = "",
+  className,
+  type = "button",
   ...props
 }: BloomButtonProps) {
-  const variantClasses = {
-    primary: "bg-primary text-primary-foreground hover:bg-opacity-90",
-    secondary: "bg-secondary text-secondary-foreground hover:bg-opacity-90",
-    accent: "bg-accent text-accent-foreground hover:bg-opacity-90",
-    outline: "border border-border bg-transparent text-foreground hover:bg-muted",
-  }
-
-  const sizeClasses = {
-    sm: "px-3 py-1.5 text-sm",
-    md: "px-4 py-2.5 text-base",
-    lg: "px-6 py-3 text-lg",
-  }
-
   return (
     <button
-      className={`rounded-lg font-medium transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      type={type}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-full font-bold transition-all duration-200 active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100",
+        variantClasses[variant],
+        sizeClasses[size],
+        className,
+      )}
       {...props}
     >
       {children}
