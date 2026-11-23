@@ -1,162 +1,137 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { storage, predictions, type UserProfile } from "@/lib/storage"
+import { useMemo } from "react"
+import { toast } from "sonner"
+import { useBloomData } from "@/hooks/use-bloom-storage"
+import { getCycleContext } from "@/lib/cycle"
+import { addDays, formatShort } from "@/lib/dates"
+import { PHASES } from "@/lib/constants"
+import { storage } from "@/lib/storage"
+import { cn } from "@/lib/utils"
 import { BloomCard } from "../shared/bloom-card"
+import { BloomButton } from "../shared/bloom-button"
 
-interface CycleStatsProps {
-  profile: UserProfile | null
-  refreshKey?: number
-}
+const R = 84
+const CIRC = 2 * Math.PI * R
 
-export function CycleStats({ profile, refreshKey }: CycleStatsProps) {
-  const [stats, setStats] = useState({
-    nextPeriod: "",
-    ovulationDate: "",
-    fertileStart: "",
-    fertileEnd: "",
-    daysUntilPeriod: 0,
-    currentPhase: "normal" as "period" | "fertile" | "ovulation" | "normal",
-    dayInCycle: 1,
-    cycleLength: 28,
-  })
+/** The big cycle ring at the top of Home. */
+export function CycleStats() {
+  const { profile, periods } = useBloomData()
+  const ctx = useMemo(() => (profile ? getCycleContext(profile, periods) : null), [profile, periods])
+  if (!profile || !ctx) return null
 
-  useEffect(() => {
-    if (!profile) return
+  const phase = PHASES[ctx.phase]
+  const progress = Math.min(ctx.dayInCycle / ctx.cycleLength, 1)
 
-    const periods = storage.getPeriods()
-    // Use smart cycle length if enough data, else fall back to profile setting
-    const smartCycleLength = predictions.getSmartCycleLength(periods, profile.averageCycleLength)
+  // show upcoming dates rather than ones that already passed
+  const upcoming = (date: string) => (date < ctx.today ? addDays(date, ctx.cycleLength) : date)
+  const ovulation = upcoming(ctx.ovulationDate)
+  const fertileStart = ctx.fertileEnd < ctx.today ? addDays(ctx.fertileStart, ctx.cycleLength) : ctx.fertileStart
+  const fertileEnd = ctx.fertileEnd < ctx.today ? addDays(ctx.fertileEnd, ctx.cycleLength) : ctx.fertileEnd
 
-    // Always use the most recent period start from actual logs if available
-    const sortedPeriods = [...periods].sort(
-      (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-    )
-    const effectiveLastStart =
-      sortedPeriods.length > 0 ? sortedPeriods[0].startDate : profile.lastPeriodStart
-
-    const today = new Date().toISOString().split("T")[0]
-    const nextPeriod = predictions.getNextPeriodDate(effectiveLastStart, smartCycleLength)
-    const ovulationDate = predictions.getOvulationDate(effectiveLastStart, smartCycleLength)
-    const fertile = predictions.getFertileWindow(effectiveLastStart, smartCycleLength)
-    const daysUntil = predictions.getDaysUntilNextPeriod(effectiveLastStart, smartCycleLength)
-    const currentPhase = predictions.getPhaseForDate(
-      today,
-      effectiveLastStart,
-      smartCycleLength,
-      profile.periodDuration,
-    )
-    const dayInCycle = predictions.getCurrentDayInCycle(effectiveLastStart, smartCycleLength)
-
-    setStats({
-      nextPeriod,
-      ovulationDate,
-      fertileStart: fertile.start,
-      fertileEnd: fertile.end,
-      daysUntilPeriod: Math.max(0, daysUntil),
-      currentPhase,
-      dayInCycle,
-      cycleLength: smartCycleLength,
-    })
-  }, [profile, refreshKey])
-
-  if (!profile) return null
-
-  const phaseColors = {
-    period: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-    fertile: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
-    ovulation: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    normal: "bg-primary/10 text-primary",
+  let headline: string
+  let sub: string
+  if (ctx.periodDay) {
+    headline = `Period day ${ctx.periodDay}`
+    sub = phase.blurb
+  } else if (ctx.isLate) {
+    headline = `${ctx.daysLate} day${ctx.daysLate === 1 ? "" : "s"} late`
+    sub = "Cycles vary a little and that's okay. Log it when it arrives 💗"
+  } else if (ctx.daysUntilNext === 0) {
+    headline = "Period expected today"
+    sub = "Keep your cosy kit handy 🎒"
+  } else {
+    headline = `${ctx.daysUntilNext} day${ctx.daysUntilNext === 1 ? "" : "s"} to go`
+    sub = phase.blurb
   }
 
-  const phaseDescriptions = {
-    period: "Your period is here — rest and take care",
-    fertile: "Fertile window — increased pregnancy chance",
-    ovulation: "Ovulation day — peak fertility",
-    normal: "Follicular or luteal phase",
+  const endPeriod = () => {
+    if (!ctx.ongoingPeriod) return
+    storage.savePeriod({ ...ctx.ongoingPeriod, endDate: ctx.today })
+    toast.success("Period marked as ended 🌷", { description: "Hope you feel lighter today!" })
   }
-
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "—"
-    const date = new Date(dateStr + "T00:00:00")
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-  }
-
-  // Cycle ring progress
-  const progressPercent = Math.round(((stats.dayInCycle - 1) / stats.cycleLength) * 100)
 
   return (
-    <div className="space-y-3">
-      <BloomCard className="space-y-4">
-        <h3 className="font-serif text-lg text-foreground">Your cycle at a glance</h3>
-
-        {/* Cycle ring */}
-        <div className="flex items-center gap-4">
-          <div className="relative w-20 h-20 flex-shrink-0">
-            <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
-              <circle cx="40" cy="40" r="32" stroke="currentColor" strokeWidth="6" fill="none" className="text-muted/30" />
-              <circle
-                cx="40" cy="40" r="32"
-                stroke="currentColor" strokeWidth="6" fill="none"
-                strokeLinecap="round"
-                className={
-                  stats.currentPhase === "period" ? "text-red-500" :
-                  stats.currentPhase === "ovulation" ? "text-yellow-500" :
-                  stats.currentPhase === "fertile" ? "text-orange-500" :
-                  "text-primary"
-                }
-                strokeDasharray={`${2 * Math.PI * 32}`}
-                strokeDashoffset={`${2 * Math.PI * 32 * (1 - progressPercent / 100)}`}
-                style={{ transition: "stroke-dashoffset 0.5s ease" }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-bold text-foreground leading-none">{stats.dayInCycle}</span>
-              <span className="text-[10px] text-muted-foreground">day</span>
-            </div>
-          </div>
-
-          <div className="flex-1 space-y-1">
-            <span className={`text-xs font-semibold px-2 py-1 rounded-full ${phaseColors[stats.currentPhase]}`}>
-              {stats.currentPhase.charAt(0).toUpperCase() + stats.currentPhase.slice(1)} phase
+    <BloomCard variant="glass" className="relative overflow-hidden p-5 sm:p-6">
+      <div className="flex flex-col items-center text-center gap-4">
+        {/* ring */}
+        <div className="relative h-52 w-52">
+          <svg className="h-full w-full -rotate-90" viewBox="0 0 200 200" aria-hidden>
+            <defs>
+              <linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor={phase.ring} />
+                <stop offset="100%" stopColor="var(--primary)" />
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="100" r={R} fill="none" stroke="var(--muted)" strokeWidth="14" />
+            <circle
+              cx="100"
+              cy="100"
+              r={R}
+              fill="none"
+              stroke="url(#ringGradient)"
+              strokeWidth="14"
+              strokeLinecap="round"
+              strokeDasharray={CIRC}
+              strokeDashoffset={CIRC * (1 - progress)}
+              style={{ transition: "stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)" }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-4xl animate-float" aria-hidden>
+              {phase.emoji}
             </span>
-            <p className="text-xs text-muted-foreground">{phaseDescriptions[stats.currentPhase]}</p>
+            <span className="font-serif text-4xl font-semibold text-foreground leading-none mt-1">
+              Day {ctx.dayInCycle}
+            </span>
+            <span className="text-xs font-semibold text-muted-foreground mt-1">of a {ctx.cycleLength}-day cycle</span>
           </div>
         </div>
 
         <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Next period</span>
-            <div className="text-right">
-              <span className="text-sm font-semibold text-foreground">{formatDate(stats.nextPeriod)}</span>
-              <span className="text-xs text-muted-foreground ml-2">({stats.daysUntilPeriod}d away)</span>
-            </div>
-          </div>
-
-          <div className="h-px bg-border" />
-
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Ovulation</span>
-            <span className="text-sm font-semibold text-foreground">{formatDate(stats.ovulationDate)}</span>
-          </div>
-
-          <div className="h-px bg-border" />
-
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Fertile window</span>
-            <span className="text-sm font-semibold text-foreground">
-              {formatDate(stats.fertileStart)} – {formatDate(stats.fertileEnd)}
-            </span>
-          </div>
-
-          <div className="h-px bg-border" />
-
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Cycle length</span>
-            <span className="text-sm font-semibold text-foreground">{stats.cycleLength} days</span>
-          </div>
+          <span className={cn("inline-block rounded-full px-3 py-1 text-xs font-extrabold", phase.chip)}>
+            {phase.emoji} {phase.label} phase
+          </span>
+          <h2 className="font-serif text-2xl font-semibold text-foreground">{headline}</h2>
+          <p className="text-sm text-muted-foreground max-w-xs mx-auto leading-relaxed">{sub}</p>
         </div>
-      </BloomCard>
+
+        {ctx.ongoingPeriod && (
+          <BloomButton variant="soft" size="sm" onClick={endPeriod}>
+            🌤️ My period ended today
+          </BloomButton>
+        )}
+
+        <div className="grid w-full grid-cols-3 gap-2 pt-1">
+          <MiniStat label="Next period" value={formatShort(ctx.nextPeriod)} dot="bg-phase-period" />
+          <MiniStat label="Ovulation" value={formatShort(ovulation)} dot="bg-phase-ovulation" />
+          <MiniStat
+            label="Fertile"
+            value={`${formatShort(fertileStart)} – ${
+              fertileStart.slice(0, 7) === fertileEnd.slice(0, 7) ? Number(fertileEnd.slice(8)) : formatShort(fertileEnd)
+            }`}
+            dot="bg-phase-fertile"
+          />
+        </div>
+
+        {ctx.isProjected && (
+          <p className="text-xs text-muted-foreground bg-muted/60 rounded-2xl px-3 py-2">
+            It's been a while since your last log, so these are estimates. Log your latest period to sharpen them 🎯
+          </p>
+        )}
+      </div>
+    </BloomCard>
+  )
+}
+
+function MiniStat({ label, value, dot }: { label: string; value: string; dot: string }) {
+  return (
+    <div className="rounded-2xl bg-muted/60 px-2 py-2.5">
+      <div className="flex items-center justify-center gap-1.5">
+        <span className={cn("h-2 w-2 rounded-full", dot)} />
+        <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+      </div>
+      <p className="mt-0.5 text-sm font-extrabold text-foreground">{value}</p>
     </div>
   )
 }
