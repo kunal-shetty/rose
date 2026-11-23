@@ -1,242 +1,213 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { storage, predictions, type UserProfile } from "@/lib/storage"
+import { useMemo } from "react"
+import { useBloomData } from "@/hooks/use-bloom-storage"
+import { getCycleContext, getCycleLengths, sortPeriodsDesc } from "@/lib/cycle"
+import { MOOD_EMOJI } from "@/lib/constants"
+import { diffDays, formatLong, formatShort } from "@/lib/dates"
+import { cn } from "@/lib/utils"
 import { BloomCard } from "../shared/bloom-card"
 
-interface InsightsData {
-  averageCycleLength: number
-  averagePeriodDuration: number
-  regularity: "very regular" | "regular" | "somewhat irregular" | "irregular"
-  mostCommonSymptoms: Array<{ symptom: string; count: number }>
-  mostCommonMoods: Array<{ mood: string; count: number }>
-  totalPeriodsLogged: number
-  predictedNextPeriod: string
-  longestCycle: number
-  shortestCycle: number
+type Regularity = "very regular" | "regular" | "a little irregular" | "irregular" | "learning"
+
+const REGULARITY: Record<Regularity, { emoji: string; chip: string; text: string }> = {
+  "very regular": { emoji: "🎯", chip: "bg-phase-follicular/20 text-phase-follicular-ink", text: "Your cycles are super consistent." },
+  regular: { emoji: "👍", chip: "bg-phase-follicular/15 text-phase-follicular-ink", text: "Your cycles vary by just a few days." },
+  "a little irregular": { emoji: "🌊", chip: "bg-phase-fertile/20 text-phase-fertile-ink", text: "Some variation — very common, especially with stress or travel." },
+  irregular: { emoji: "🌀", chip: "bg-phase-period/15 text-phase-period-ink", text: "Your cycles vary quite a bit. If that's new for you, it's worth mentioning to a doctor." },
+  learning: { emoji: "🌱", chip: "bg-muted text-muted-foreground", text: "Log 3+ periods and Rose will tell you how regular you are." },
 }
 
-interface InsightsDashboardProps {
-  profile: UserProfile | null
-  refreshKey?: number
-}
+export function InsightsDashboard() {
+  const { profile, periods, cycles } = useBloomData()
 
-const DAY = 24 * 60 * 60 * 1000
+  const insights = useMemo(() => {
+    if (!profile || periods.length === 0) return null
+    const sorted = sortPeriodsDesc(periods)
+    const lengths = getCycleLengths(periods)
+    const ctx = getCycleContext(profile, periods)
 
-export function InsightsDashboard({ profile, refreshKey }: InsightsDashboardProps) {
-  const [insights, setInsights] = useState<InsightsData | null>(null)
+    const durations = sorted.filter((p) => p.endDate).map((p) => diffDays(p.startDate, p.endDate!) + 1)
+    const avg = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)
+    const averageCycleLength = lengths.length ? avg(lengths) : profile.averageCycleLength
+    const averagePeriodDuration = durations.length ? avg(durations) : profile.periodDuration
 
-  useEffect(() => {
-    if (!profile) return
-
-    const periods = storage.getPeriods()
-
-    if (!periods || periods.length === 0) {
-      setInsights(null)
-      return
+    let regularity: Regularity = "learning"
+    if (lengths.length >= 2) {
+      const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length
+      const sd = Math.sqrt(lengths.reduce((s, l) => s + (l - mean) ** 2, 0) / lengths.length)
+      regularity = sd <= 1.5 ? "very regular" : sd <= 3 ? "regular" : sd <= 5 ? "a little irregular" : "irregular"
     }
 
-    const sortedPeriods = [...periods].sort(
-      (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-    )
-
-    // Cycle Lengths
-    const cycleLengths: number[] = []
-    for (let i = 1; i < sortedPeriods.length; i++) {
-      const newer = new Date(sortedPeriods[i - 1].startDate)
-      const older = new Date(sortedPeriods[i].startDate)
-      const diff = Math.round((newer.getTime() - older.getTime()) / DAY)
-      if (diff >= 20 && diff <= 45) cycleLengths.push(diff)
-    }
-
-    const averageCycleLength =
-      cycleLengths.length > 0
-        ? Math.round(cycleLengths.reduce((a, b) => a + b, 0) / cycleLengths.length)
-        : profile.averageCycleLength
-
-    const longestCycle = cycleLengths.length > 0 ? Math.max(...cycleLengths) : averageCycleLength
-    const shortestCycle = cycleLengths.length > 0 ? Math.min(...cycleLengths) : averageCycleLength
-
-    // Period Duration
-    const durations = sortedPeriods
-      .filter((p) => p.endDate)
-      .map((p) => Math.round((new Date(p.endDate!).getTime() - new Date(p.startDate).getTime()) / DAY) + 1)
-
-    const averagePeriodDuration =
-      durations.length > 0
-        ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)
-        : profile.periodDuration
-
-    // Regularity
-    let variance = 0
-    if (cycleLengths.length > 1) {
-      variance = Math.sqrt(
-        cycleLengths.reduce((sum, len) => sum + Math.pow(len - averageCycleLength, 2), 0) /
-          cycleLengths.length
-      )
-    }
-
-    let regularity: InsightsData["regularity"]
-    if (variance <= 1.5) regularity = "very regular"
-    else if (variance <= 3) regularity = "regular"
-    else if (variance <= 5) regularity = "somewhat irregular"
-    else regularity = "irregular"
-
-    // Symptoms
+    // symptoms & moods from both period logs and daily check-ins
     const symptomCounts: Record<string, number> = {}
-    sortedPeriods.forEach((p) => {
-      p.symptoms.forEach((s) => {
-        symptomCounts[s] = (symptomCounts[s] || 0) + 1
-      })
-    })
-    const mostCommonSymptoms = Object.entries(symptomCounts)
-      .map(([symptom, count]) => ({ symptom, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 4)
-
-    // Moods (from periods + daily cycles)
-    const cycles = storage.getCycles()
     const moodCounts: Record<string, number> = {}
-    sortedPeriods.forEach((p) => {
+    for (const p of sorted) {
+      p.symptoms.forEach((s) => (symptomCounts[s] = (symptomCounts[s] || 0) + 1))
       if (p.mood) moodCounts[p.mood] = (moodCounts[p.mood] || 0) + 1
-    })
-    cycles.forEach((c) => {
+    }
+    for (const c of cycles) {
+      c.symptoms?.forEach((s) => (symptomCounts[s] = (symptomCounts[s] || 0) + 1))
       if (c.mood) moodCounts[c.mood] = (moodCounts[c.mood] || 0) + 1
-    })
-    const mostCommonMoods = Object.entries(moodCounts)
-      .map(([mood, count]) => ({ mood, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 3)
+    }
+    const top = (rec: Record<string, number>, n: number) =>
+      Object.entries(rec)
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, n)
 
-    // Next Period Prediction
-    const smartCycleLength = predictions.getSmartCycleLength(periods, profile.averageCycleLength)
-    const predictedNextPeriod = predictions.getNextPeriodDate(
-      sortedPeriods[0].startDate,
-      smartCycleLength
-    )
+    // recent cycles, oldest → newest, with their start dates
+    const recentCycles: Array<{ start: string; length: number }> = []
+    for (let i = Math.min(sorted.length - 1, 6); i >= 1; i--) {
+      const length = diffDays(sorted[i].startDate, sorted[i - 1].startDate)
+      if (length >= 20 && length <= 45) recentCycles.push({ start: sorted[i].startDate, length })
+    }
 
-    setInsights({
+    return {
+      ctx,
       averageCycleLength,
       averagePeriodDuration,
       regularity,
-      mostCommonSymptoms,
-      mostCommonMoods,
-      totalPeriodsLogged: sortedPeriods.length,
-      predictedNextPeriod,
-      longestCycle,
-      shortestCycle,
-    })
-  }, [profile, refreshKey])
+      shortest: lengths.length ? Math.min(...lengths) : null,
+      longest: lengths.length ? Math.max(...lengths) : null,
+      symptoms: top(symptomCounts, 5),
+      moods: top(moodCounts, 4),
+      total: sorted.length,
+      checkins: cycles.length,
+      recentCycles,
+    }
+  }, [profile, periods, cycles])
 
   if (!insights) {
     return (
-      <BloomCard className="text-center py-8">
-        <p className="text-4xl mb-3">📊</p>
-        <p className="text-muted-foreground text-sm">
-          Log your first period to unlock personalized insights about your patterns and trends.
+      <BloomCard variant="soft" className="text-center py-10 space-y-3">
+        <p className="text-5xl animate-float">🔮</p>
+        <p className="font-serif text-lg font-semibold text-foreground">Your insights are still sprouting</p>
+        <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+          Log your first period and Rose will start spotting your patterns and trends.
         </p>
       </BloomCard>
     )
   }
 
-  const regularityColors = {
-    "very regular": "bg-green-100 text-green-700",
-    regular: "bg-blue-100 text-blue-700",
-    "somewhat irregular": "bg-orange-100 text-orange-700",
-    irregular: "bg-red-100 text-red-700",
-  }
-
-  const moodEmojis: Record<string, string> = {
-    Happy: "😊", Calm: "😌", Good: "🙂", Tired: "😴",
-    Irritable: "😤", Sad: "😢", Anxious: "😰", Energized: "⚡",
-  }
+  const reg = REGULARITY[insights.regularity]
+  const maxCycle = Math.max(...insights.recentCycles.map((c) => c.length), 1)
+  const maxSymptom = Math.max(...insights.symptoms.map((s) => s.count), 1)
 
   return (
-    <div className="space-y-3">
-      {/* Predicted next period highlight */}
-      <BloomCard variant="accent" className="space-y-1">
-        <p className="text-xs text-muted-foreground font-medium">Next predicted period</p>
-        <p className="text-xl font-serif font-semibold text-foreground">
-          {new Date(insights.predictedNextPeriod + "T00:00:00").toLocaleDateString("en-US", {
-            month: "long", day: "numeric", year: "numeric",
-          })}
-        </p>
-        <p className="text-xs text-muted-foreground">Based on your {insights.totalPeriodsLogged} logged period{insights.totalPeriodsLogged !== 1 ? "s" : ""}</p>
+    <div className="space-y-4">
+      {/* headline */}
+      <BloomCard variant="soft" className="flex items-center gap-4">
+        <span className="text-4xl animate-float">🌷</span>
+        <div>
+          <p className="text-xs font-bold text-muted-foreground">Next period expected</p>
+          <p className="font-serif text-2xl font-semibold text-foreground">{formatLong(insights.ctx.nextPeriod)}</p>
+          <p className="text-xs text-muted-foreground">
+            Based on {insights.total} logged period{insights.total !== 1 ? "s" : ""}
+          </p>
+        </div>
       </BloomCard>
 
-      {/* Cycle stats */}
-      <BloomCard className="space-y-3">
-        <h3 className="font-serif text-base">Cycle patterns</h3>
+      {/* stat tiles */}
+      <div className="grid grid-cols-2 gap-3">
+        <StatTile value={insights.averageCycleLength} unit="days" label="Average cycle" emoji="🔄" />
+        <StatTile value={insights.averagePeriodDuration} unit="days" label="Average period" emoji="🩸" />
+        <StatTile value={insights.shortest ?? "—"} unit={insights.shortest ? "days" : ""} label="Shortest cycle" emoji="🐇" />
+        <StatTile value={insights.longest ?? "—"} unit={insights.longest ? "days" : ""} label="Longest cycle" emoji="🐢" />
+      </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-muted/40 rounded-lg p-3 text-center">
-            <p className="text-2xl font-bold text-foreground">{insights.averageCycleLength}</p>
-            <p className="text-xs text-muted-foreground">avg cycle days</p>
-          </div>
-          <div className="bg-muted/40 rounded-lg p-3 text-center">
-            <p className="text-2xl font-bold text-foreground">{insights.averagePeriodDuration}</p>
-            <p className="text-xs text-muted-foreground">avg period days</p>
-          </div>
-          {insights.totalPeriodsLogged > 1 && (
-            <>
-              <div className="bg-muted/40 rounded-lg p-3 text-center">
-                <p className="text-2xl font-bold text-foreground">{insights.shortestCycle}</p>
-                <p className="text-xs text-muted-foreground">shortest cycle</p>
-              </div>
-              <div className="bg-muted/40 rounded-lg p-3 text-center">
-                <p className="text-2xl font-bold text-foreground">{insights.longestCycle}</p>
-                <p className="text-xs text-muted-foreground">longest cycle</p>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="flex justify-between items-center">
-          <span className="text-sm text-muted-foreground">Cycle regularity</span>
-          <span className={`text-xs font-semibold px-3 py-1 rounded-full ${regularityColors[insights.regularity]}`}>
-            {insights.regularity}
+      {/* regularity */}
+      <BloomCard className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-serif text-lg font-semibold">Cycle regularity</h3>
+          <span className={cn("rounded-full px-3 py-1 text-xs font-extrabold capitalize", reg.chip)}>
+            {reg.emoji} {insights.regularity === "learning" ? "Still learning" : insights.regularity}
           </span>
         </div>
+        <p className="text-sm text-muted-foreground">{reg.text}</p>
       </BloomCard>
 
-      {insights.mostCommonSymptoms.length > 0 && (
+      {/* recent cycle lengths — single series, one hue, direct labels */}
+      {insights.recentCycles.length > 0 && (
         <BloomCard className="space-y-3">
-          <h3 className="font-serif text-base">Most common symptoms</h3>
-          <div className="space-y-2">
-            {insights.mostCommonSymptoms.map(({ symptom, count }) => (
-              <div key={symptom} className="flex justify-between items-center">
-                <span className="text-sm text-foreground">{symptom}</span>
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 rounded-full bg-secondary/30 w-20">
-                    <div
-                      className="h-1.5 rounded-full bg-secondary"
-                      style={{
-                        width: `${Math.min(100, (count / insights.totalPeriodsLogged) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="text-xs text-muted-foreground w-6 text-right">{count}×</span>
-                </div>
+          <h3 className="font-serif text-lg font-semibold">Recent cycle lengths</h3>
+          <ul className="space-y-2.5">
+            {insights.recentCycles.map((c) => (
+              <li
+                key={c.start}
+                className="grid grid-cols-[3.5rem_1fr_3.5rem] items-center gap-3"
+                title={`Cycle starting ${formatShort(c.start)}: ${c.length} days`}
+              >
+                <span className="text-xs font-bold text-muted-foreground">{formatShort(c.start)}</span>
+                <span className="h-3 rounded-full bg-muted overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-primary transition-[width] duration-700"
+                    style={{ width: `${(c.length / maxCycle) * 100}%` }}
+                  />
+                </span>
+                <span className="text-xs font-extrabold text-foreground text-right">{c.length} days</span>
+              </li>
+            ))}
+          </ul>
+        </BloomCard>
+      )}
+
+      {insights.symptoms.length > 0 && (
+        <BloomCard className="space-y-3">
+          <h3 className="font-serif text-lg font-semibold">Most common symptoms</h3>
+          <ul className="space-y-2.5">
+            {insights.symptoms.map(({ name, count }) => (
+              <li
+                key={name}
+                className="grid grid-cols-[7rem_1fr_2rem] items-center gap-3"
+                title={`${name}: logged ${count} time${count !== 1 ? "s" : ""}`}
+              >
+                <span className="text-sm font-semibold text-foreground truncate">{name}</span>
+                <span className="h-3 rounded-full bg-muted overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-secondary transition-[width] duration-700"
+                    style={{ width: `${(count / maxSymptom) * 100}%` }}
+                  />
+                </span>
+                <span className="text-xs font-extrabold text-foreground text-right">{count}×</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-muted-foreground">From period logs and daily check-ins</p>
+        </BloomCard>
+      )}
+
+      {insights.moods.length > 0 && (
+        <BloomCard className="space-y-3">
+          <h3 className="font-serif text-lg font-semibold">Mood vibes</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {insights.moods.map(({ name, count }) => (
+              <div key={name} className="flex items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2.5">
+                <span className="text-2xl">{MOOD_EMOJI[name] || "•"}</span>
+                <span className="text-sm font-bold text-foreground">{name}</span>
+                <span className="ml-auto text-xs font-bold text-muted-foreground">{count}×</span>
               </div>
             ))}
           </div>
         </BloomCard>
       )}
 
-      {insights.mostCommonMoods.length > 0 && (
-        <BloomCard className="space-y-3">
-          <h3 className="font-serif text-base">Mood patterns</h3>
-          <div className="flex flex-wrap gap-2">
-            {insights.mostCommonMoods.map(({ mood, count }) => (
-              <div key={mood} className="flex items-center gap-1 bg-muted/50 px-3 py-1.5 rounded-full">
-                <span className="text-sm">{moodEmojis[mood] || "•"}</span>
-                <span className="text-xs font-medium text-foreground">{mood}</span>
-                <span className="text-xs text-muted-foreground">({count})</span>
-              </div>
-            ))}
-          </div>
-        </BloomCard>
-      )}
+      <p className="text-center text-[11px] text-muted-foreground px-6">
+        Rose's predictions are estimates, not medical advice — and shouldn't be used as contraception 💗
+      </p>
     </div>
+  )
+}
+
+function StatTile({ value, unit, label, emoji }: { value: number | string; unit: string; label: string; emoji: string }) {
+  return (
+    <BloomCard className="p-4">
+      <span className="text-xl">{emoji}</span>
+      <p className="mt-1 font-serif text-3xl font-semibold text-foreground leading-none">
+        {value}
+        {unit && <span className="ml-1 font-sans text-xs font-bold text-muted-foreground">{unit}</span>}
+      </p>
+      <p className="mt-1 text-xs font-bold text-muted-foreground">{label}</p>
+    </BloomCard>
   )
 }
