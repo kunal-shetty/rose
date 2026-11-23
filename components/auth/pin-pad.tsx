@@ -49,7 +49,7 @@ export function PinPad({ value, onChange, onComplete, length = 4, error, capture
                 ? "border-destructive bg-destructive/70"
                 : i < value.length
                   ? "border-primary bg-primary scale-110"
-                  : "border-primary/40 bg-transparent",
+                  : "border-primary-ink/40 bg-transparent",
             )}
           />
         ))}
