@@ -1,61 +1,37 @@
 "use client"
 
-import { useState, useEffect } from "react"
 import { useProfile } from "@/hooks/use-bloom-storage"
 import { usePinLock } from "@/hooks/use-pin-lock"
 import { OnboardingWrapper } from "@/components/onboarding/onboarding-wrapper"
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout"
 import { PinLockScreen } from "@/components/auth/pin-lock-screen"
-import type { UserProfile } from "@/lib/storage"
+import { ConfirmProvider } from "@/components/shared/confirm-dialog"
 
 export default function Home() {
   const { profile, isLoaded } = useProfile()
-  const { isLocked, pinEnabled, unlock } = usePinLock()
-  const [shouldShowOnboarding, setShouldShowOnboarding] = useState(!profile)
-  const [showPinLock, setShowPinLock] = useState(false)
+  const { isLocked, isLoaded: lockLoaded, unlock } = usePinLock()
 
-  useEffect(() => {
-    if (isLoaded) {
-      setShouldShowOnboarding(!profile)
-      if (profile && pinEnabled && isLocked) {
-        setShowPinLock(true)
-      }
-    }
-  }, [isLoaded, profile, pinEnabled, isLocked])
-
-  if (!isLoaded) {
+  if (!isLoaded || !lockLoaded) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <p className="text-muted-foreground">Loading...</p>
+      <div className="min-h-dvh flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="text-5xl animate-float">🌹</div>
+          <p className="text-muted-foreground font-semibold">Blooming…</p>
         </div>
       </div>
     )
   }
 
-  if (shouldShowOnboarding) {
-    return (
-      <OnboardingWrapper
-        onComplete={(newProfile: UserProfile) => {
-          setShouldShowOnboarding(false)
-        }}
-      />
-    )
-  }
-
-  if (showPinLock) {
-    return (
-      <PinLockScreen
-        onUnlock={(enteredPin: string) => {
-          if (unlock(enteredPin)) {
-            setShowPinLock(false)
-            return true
-          }
-          return false
-        }}
-      />
-    )
-  }
-
-  return <DashboardLayout />
+  return (
+    <ConfirmProvider>
+      {!profile ? (
+        // profile appears in the shared store once saved, which switches to the dashboard
+        <OnboardingWrapper />
+      ) : isLocked ? (
+        <PinLockScreen onUnlock={unlock} />
+      ) : (
+        <DashboardLayout />
+      )}
+    </ConfirmProvider>
+  )
 }
